@@ -1,0 +1,48 @@
+<?php
+defined('BASEPATH') OR exit('No direct script access allowed');
+
+/**
+ * Unlisted TEST copy of the student registration page (Nov 2026).
+ * URL: /regtest_a2a7k  - not linked anywhere, not indexed by search engines.
+ * Shows views/site/register_test.php (a copy of the live register view),
+ * so the test copy can be changed without touching the public page.
+ * Only this one page is exposed; every other Home method returns 404 here.
+ * To remove: delete this file and views/site/register_test.php.
+ */
+require_once APPPATH . 'controllers/Home.php';
+
+class Regtest_a2a7k extends Home
+{
+    public function _remap($method, $params = array())
+    {
+        if ($method !== 'index') {
+            show_404();
+        }
+        $this->index();
+    }
+
+    public function index()
+    {
+        $this->output->set_header('X-Robots-Tag: noindex, nofollow');
+        $data['captcha'] = $this->createCaptcha(array(
+            'min_length' => 5,
+            'max_length' => 5,
+            'backgrounds' => array(FCPATH . 'assets/site/main/images/captcha_bg/white-carbon.png'),
+            'fonts' => array(FCPATH . 'assets/site/main/fonts/captcha_fonts/opensans-semibold-webfont.ttf'),
+            'characters' => 'ABCDEFGHJKLMNPRSTUVWXYZabcdefghjkmnprstuvwxyz123456789',
+            'min_font_size' => 28,
+            'max_font_size' => 28,
+            'color' => '#666',
+            'angle_min' => 0,
+            'angle_max' => 10,
+            'shadow' => true,
+            'shadow_color' => '#fff',
+            'shadow_offset_x' => -1,
+            'shadow_offset_y' => 1
+        ));
+        $this->session->set_userdata('captcha_code', $data['captcha']);
+        $this->load->view('site/header');
+        $this->load->view('site/register_test', $data);
+        $this->load->view('site/footer');
+    }
+}
