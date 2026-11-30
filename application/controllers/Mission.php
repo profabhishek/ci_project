@@ -4245,6 +4245,35 @@ $html = $content;
 			$user_data = $this->session->userdata('user_data');
 			$missionEmail = $user_data['email'];
 			$userId = $user_data['userid'];
+			// --- Guard (Nov 2026) --------------------------------------------
+			// On this screen an unticked checklist point 9 REJECTS the student
+			// (status 5, mission_status 2) and emails a rejection - while still
+			// saving the uploaded PDFs. Missions use this same screen after
+			// ICCR HQ has already placed an AYUSH student, only to upload the
+			// Medical Fitness Certificate / Undertaking Form, so a missed tick
+			// was silently rejecting placed students (GB0919392358087,
+			// ZI4159768574895 ...). For a student HQ has already placed,
+			// refuse the submission with a clear message instead; nothing is
+			// saved, no file is stored, no email is sent. Earlier-stage
+			// applications keep the original recommend/reject behaviour.
+			$guardAppNo = (string) $this->input->post('appid');
+			if ($this->input->post('type') === 'Submit Application'
+				&& $guardAppNo !== ''
+				&& !array_key_exists('checklist_9', $_POST)) {
+				$guardSm = $this->db->select('status')->where('application_no', $guardAppNo)
+					->get('iccr_status_mapping')->row_array();
+				$guardHq = $this->db->where('application_id', $guardAppNo)
+					->where("region_one_doc IS NOT NULL AND region_one_doc <> ''", NULL, FALSE)
+					->count_all_results('iccr_university_response_by_hqrs');
+				if ($guardHq > 0 || (isset($guardSm['status']) && (int) $guardSm['status'] >= 10)) {
+					echo json_encode(array('status' => FALSE, 'message' =>
+						'Nothing was submitted. This student has already been placed by ICCR, so the application cannot be rejected from this screen. '
+						. 'Please tick checklist point 9 (and every point marked "Application will be rejected if this point is not checked"), then click Submit again. '
+						. 'If a point genuinely does not apply, please write to ICCR HQ instead of submitting.'));
+					return;
+				}
+			}
+			// ------------------------------------------------------------------
 			$imgname = "";
 			if(!empty($_FILES))
 			{
