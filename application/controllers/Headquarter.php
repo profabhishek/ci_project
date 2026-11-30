@@ -912,6 +912,8 @@ public function forwardAyuushtohqrs() {
                 $this->common_model->releaseHqLetterToMission($sts, $appno);
                 $data1 = array(
                     'iccr_status' => 1,
+                    'universities_status' => 22,   // AYUSH: enables the Mission Process button
+                    'mission_status' => 1,          // HQ placement supersedes any earlier Mission hold/reject
                     'status' => 10,
 					'scholarship_id'=>$this->input->post('scheme_id'),
                 );
