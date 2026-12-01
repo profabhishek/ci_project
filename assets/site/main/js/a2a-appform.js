@@ -268,6 +268,32 @@
   /* ---------------- essay must be typed, not pasted ---------------- */
   var essay = form.querySelector('[name="english_test_essay"]');
   if (essay) {
+    // Live word counter. Replaces the old one in custom.js, which counted on
+    // key-down (always one key behind), re-scanned the whole text and drew a
+    // new icon on every key. This one counts after each change (batched, at most
+    // about 30 times a second) with the same word rule as the server.
+    $(essay).off('keydown');
+    $(form).find('#charlimit').closest('.col-sm-6').hide();
+    var counter = document.createElement('div');
+    counter.className = 'apf-wordcount';
+    counter.setAttribute('aria-live', 'polite');
+    essay.parentNode.appendChild(counter);
+    var pending = false;
+    var paint = function () {
+      pending = false;
+      var n = words(essay.value);
+      var state = n === 0 ? '' : (n < 50 ? 'low' : (n > 500 ? 'high' : 'ok'));
+      counter.className = 'apf-wordcount' + (state ? ' is-' + state : '');
+      counter.textContent = n + ' / 500 words' +
+        (n < 50 ? '  •  ' + (50 - n) + ' more needed (minimum 50)' :
+         n > 500 ? '  •  ' + (n - 500) + ' over the limit' :
+         '  •  ' + (500 - n) + ' left');
+    };
+    $(essay).on('input', function () {
+      if (!pending) { pending = true; setTimeout(paint, 30); }
+    });
+    paint();
+
     var essayNote = function () {
       var n = errBox(essay);
       n.textContent = 'Copy and paste is not allowed in the essay. Please type it yourself.';

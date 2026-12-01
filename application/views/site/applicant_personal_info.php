@@ -232,6 +232,10 @@
   #form-process-personal-info .name-sec.pull-right { float:none !important; display:inline-block; width:auto !important; margin:16px 8px 0 0; }
   #form-process-personal-info .sbmt { background:var(--apf-navy); color:#fff !important; border:0; border-radius:8px; padding:11px 26px; height:auto; font-weight:600; min-width:120px; text-align:center; }
   #form-process-personal-info .sbmt:hover { background:var(--apf-navy-d); }
+  #form-process-personal-info .apf-wordcount { margin-top:6px; font-size:13px; font-weight:600; color:#52627a; background:#f2f6fc; border-radius:6px; padding:6px 10px; display:inline-block; }
+  #form-process-personal-info .apf-wordcount.is-ok { color:#067647; background:#ecfdf3; }
+  #form-process-personal-info .apf-wordcount.is-low { color:#7a4b00; background:#fff8e6; }
+  #form-process-personal-info .apf-wordcount.is-high { color:#b42318; background:#fef3f2; }
   .apf-saved { max-width:820px; margin:8px auto 24px; font-size:13px; color:#52627a; clear:both; }
   section.meacontent .form_head { width:100%; max-width:820px; float:none; margin:0 auto 16px; background:linear-gradient(135deg,#0a1f44,#163b78); color:#fff; border-radius:14px; padding:18px 22px; }
   section.meacontent .form_head h3, section.meacontent .form_head h5 { color:#fff; }
@@ -2647,4 +2651,4 @@ var csrfHash = '<?= $this->security->get_csrf_hash(); ?>';
   );
 ?>
 <script>window.A2A_APPFORM = <?php echo json_encode($apfCfg, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;</script>
-<script src="<?php echo base_url(); ?>assets/site/main/js/a2a-appform.js?v=20261201b"></script>
+<script src="<?php echo base_url(); ?>assets/site/main/js/a2a-appform.js?v=20261201d"></script>
