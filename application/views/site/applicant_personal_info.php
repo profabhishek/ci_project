@@ -206,7 +206,8 @@
   #form-process-personal-info .box-body, #form-process-personal-info .formmainrow { width:100%; float:none; padding:0; }
   /* every block on its own line */
   #form-process-personal-info .formrow { display:block; width:100%; float:none; clear:both; margin:0 0 6px; padding:0; }
-  #form-process-personal-info .formrow::after { content:""; display:table; clear:both; }
+  #form-process-personal-info .formrow::after,
+  #form-process-personal-info .formrow > [class*="col-"]::after { content:""; display:table; clear:both; } /* floated day/month/year must not let the next label cover them */
   #form-process-personal-info .formrow > [class*="col-"],
   #form-process-personal-info .formmainrow > [class*="col-"],
   #form-process-personal-info .box-body > [class*="col-"]:not(.prfl) { width:100% !important; float:none !important; padding-left:0 !important; padding-right:0 !important; margin-bottom:12px; }
@@ -2572,6 +2573,12 @@ $(document).ready(function () {
         var $lastRow = $(".courseRow").last();
         var $newRow = $lastRow.clone();
 
+        // The copied row also copies the search box drawn over the course list and any
+        // error text; remove them so the new row gets its own working search box.
+        $newRow.find(".iccr-ss").remove();
+        $newRow.find("select").removeClass("iccr-ss-native apf-invalid").removeAttr("aria-hidden tabindex aria-invalid");
+        $newRow.find(".apf-err").remove();
+
         // Clear dropdowns
         $newRow.find("select").val("");
 
@@ -2640,4 +2647,4 @@ var csrfHash = '<?= $this->security->get_csrf_hash(); ?>';
   );
 ?>
 <script>window.A2A_APPFORM = <?php echo json_encode($apfCfg, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;</script>
-<script src="<?php echo base_url(); ?>assets/site/main/js/a2a-appform.js?v=20261201"></script>
+<script src="<?php echo base_url(); ?>assets/site/main/js/a2a-appform.js?v=20261201b"></script>

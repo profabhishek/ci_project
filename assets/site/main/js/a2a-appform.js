@@ -265,6 +265,31 @@
     saveDraft();
   }, true);
 
+  /* ---------------- essay must be typed, not pasted ---------------- */
+  var essay = form.querySelector('[name="english_test_essay"]');
+  if (essay) {
+    var essayNote = function () {
+      var n = errBox(essay);
+      n.textContent = 'Copy and paste is not allowed in the essay. Please type it yourself.';
+      setTimeout(function () { if (n.textContent.indexOf('Copy and paste') === 0) { n.textContent = ''; } }, 4000);
+    };
+    $(essay).on('paste drop cut copy', function (ev) { ev.preventDefault(); essayNote(); })
+      .on('dragover', function (ev) { ev.preventDefault(); })
+      .on('contextmenu', function (ev) { ev.preventDefault(); })
+      .on('keydown', function (ev) {
+        // Ctrl/Cmd+V, Shift+Insert (paste); Ctrl/Cmd+C/X (copy / cut)
+        var k = (ev.key || '').toLowerCase();
+        if (((ev.ctrlKey || ev.metaKey) && (k === 'v' || k === 'c' || k === 'x')) || (ev.shiftKey && k === 'insert')) {
+          ev.preventDefault(); essayNote();
+        }
+      })
+      .attr('spellcheck', 'true');
+    // Text inserted without a key press (drag-and-drop, browser "paste as") is refused too
+    essay.addEventListener('beforeinput', function (ev) {
+      if (ev.inputType && /^insertFrom(Paste|Drop|Yank)/.test(ev.inputType)) { ev.preventDefault(); essayNote(); }
+    });
+  }
+
   /* ---------------- auto-save in this browser ---------------- */
   var ready = false;
   function store() { try { return window.localStorage; } catch (e) { return null; } }
