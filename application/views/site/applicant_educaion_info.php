@@ -1,436 +1,142 @@
 <style type="text/css">
-.tab-content {
-    border: 1px solid #cecece;
-    padding: 10px 20px 20px;
-}
-
-.form_head {
-    float: none;
-    height: 132px;
-    margin: 0 auto;
-    text-align: center;
-}
-
-.form_head img {
-    width: 32px;
-}
-
-.form_head h3 {
-    height: 33px;
-    margin: 0;
-    width: 100%;
-}
-
-.form_head h5 {
-    margin: 0 auto;
-}
-
-.caps {
-    text-transform: uppercase;
-}
-
-.prfl {
-    border: 4px double #cecece;
-    height: 150px;
-    width: 150px;
-    text-align: center;
-    padding: 0;
-}
-
-.prfl img {
-    height: 143px;
-    margin-bottom: 8px;
-    width: 139px;
-}
-
-.note {
-    font-size: 10px;
-    font-weight: normal;
-    margin-left: 15px;
-}
-
-.note strong {
-    color: red;
-    font-size: 11px;
-    font-weight: normal;
-    margin-left: 15px;
-}
-
-.note1 {
-    font-size: 14px;
-    font-weight: normal;
-    margin-left: 0;
-}
-
-.undertake {
-    margin-right: 5px !important;
-    margin-top: 6px !important;
-    float: left;
-}
-
-.alert {
-    margin: 12px auto 8px;
-    width: 85.5%;
-}
-
-.capitalLetter:valid {
-    text-transform: uppercase;
-}
-
-.capitalLetter::placeholder {
-    text-transform: capitalize;
-}
+  /* Dec 2026: navy and white, one qualification per card, fields one under another */
+  .edu-head { max-width:820px; margin:0 auto 16px; background:linear-gradient(135deg,#0a1f44,#163b78); color:#fff;
+              border-radius:14px; padding:18px 22px; display:flex; gap:14px; align-items:center; }
+  .edu-head img { height:52px; filter:brightness(0) invert(1); }
+  .edu-head h3 { margin:0 0 2px; font-size:20px; font-weight:700; color:#fff; }
+  .edu-head p { margin:0; color:#dfe8f6; font-size:13px; }
+  #form-process-education-info { max-width:820px; margin:0 auto 30px; background:#fff; border:1px solid #d3dceb; border-radius:14px;
+              box-shadow:0 10px 30px -14px rgba(10,31,68,.25); padding:18px 24px 10px; color:#0f1b2d; }
+  #form-process-education-info .edu-intro { font-size:14px; color:#3d4b60; margin:0 0 14px; }
+  #form-process-education-info .edu-alert { background:#fff8e6; border:1px solid #f5d48a; color:#7a4b00; border-radius:8px; padding:12px 14px; }
+  #form-process-education-info .edu-card { border:1px solid #d3dceb; border-radius:12px; padding:14px 16px 4px; margin:0 0 16px; min-width:0; }
+  #form-process-education-info .edu-card > legend { width:auto; border:0; margin:0; padding:0 6px; font-size:16px; font-weight:700; color:#0a1f44; }
+  #form-process-education-info .edu-step { display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:50%;
+              background:#0f2d5c; color:#fff; font-size:12px; margin-right:8px; vertical-align:middle; }
+  #form-process-education-info .edu-req { color:#b42318; margin-left:3px; }
+  #form-process-education-info .edu-opt { color:#52627a; font-weight:400; font-size:13px; margin-left:6px; }
+  #form-process-education-info .edu-field { margin:0 0 12px; }
+  #form-process-education-info .edu-field label { display:block; font-weight:600; font-size:14px; color:#0a1f44; margin:0 0 5px; }
+  #form-process-education-info .form-control { height:auto; min-height:42px; padding:9px 12px; font-size:15px; border:1px solid #b9c6da; border-radius:8px; box-shadow:none; }
+  #form-process-education-info .form-control:focus { border-color:#163b78; box-shadow:0 0 0 3px rgba(22,59,120,.18); outline:0; }
+  #form-process-education-info .form-control.apf-invalid { border-color:#b42318; box-shadow:0 0 0 3px rgba(180,35,24,.12); }
+  #form-process-education-info .edu-two { display:flex; gap:12px; }
+  #form-process-education-info .edu-two .edu-field { flex:1 1 0; min-width:0; }
+  #form-process-education-info .apf-err { color:#b42318; font-size:13px; margin-top:5px; }
+  #form-process-education-info .apf-err:empty { display:none; }
+  #form-process-education-info .apf-summary { background:#fef3f2; border:1px solid #fecdca; color:#b42318; border-radius:8px; padding:12px 14px; margin:0 0 16px; }
+  #form-process-education-info .apf-summary ul { margin:6px 0 0 18px; padding:0; }
+  #form-process-education-info .apf-summary li { display:list-item !important; list-style:disc; float:none; margin:2px 0; }
+  #form-process-education-info .apf-summary a { color:inherit; text-decoration:underline; }
+  #form-process-education-info .apf-restored { background:#fff8e6; border:1px solid #f5d48a; color:#7a4b00; border-radius:8px; padding:10px 14px; margin:0 0 16px; font-size:14px; }
+  #form-process-education-info .edu-notes { font-size:13px; color:#3d4b60; background:#f2f6fc; border-radius:8px; padding:10px 12px; margin:4px 0 8px; }
+  #form-process-education-info .edu-actions { display:flex; gap:12px; flex-wrap:wrap; margin:16px 0 6px; }
+  #form-process-education-info .sbmt { background:#0f2d5c; color:#fff !important; border:0; border-radius:8px; padding:11px 26px; font-weight:600; min-width:120px; text-align:center; display:inline-block; text-decoration:none; }
+  #form-process-education-info .sbmt:hover { background:#0a1f44; }
+  #form-process-education-info .sbmt[disabled] { opacity:.5; cursor:not-allowed; }
+  #form-process-education-info .edu-saved { font-size:13px; color:#52627a; margin:4px 0 10px; }
+  @media (max-width:600px) { #form-process-education-info { padding:14px; } #form-process-education-info .edu-two { display:block; } }
 </style>
 
-<section class="meacontent">
-    <div class="col-xs-10 form_head">
-        <img src="<?php echo site_url();?>assets/site/main/images/indian-embelam.png"
-            alt="Indian Embelam">
-        <h3 class="text-center caps">Application Form For Scholarship through ICCR</h3>
-        <h5 class="text-center">TO BE FILLED BY APPLICANT</h5>
-    </div>
-    <?php
-	    	if($this->session->flashdata('message_type') == "success")
-	    	{
-			?>
-    <div class="alert alert-success"
-        role="alert">
-        <button type="button"
-            class="close"
-            data-dismiss="alert"
-            aria-label="Close"><span aria-hidden="true">&times;</span></button>
-        <strong>Success!</strong> <?php echo $this->session->flashdata('success');?>
-    </div>
-    <?php	
-			}
-			if($this->session->flashdata('message_type') == "error")
-	    	{
-			?>
-    <div class="alert alert-error"
-        role="alert">
-        <button type="button"
-            class="close"
-            data-dismiss="alert"
-            aria-label="Close"><span aria-hidden="true">&times;</span></button>
-        <strong>Error!</strong> <?php echo $this->session->flashdata('error');?>
-    </div>
-    <?php	
-			}
-	    	
-	    	?>
-    <div class="container"
-        style="min-height:410px;padding-top:0px;padding:0;">
-        <div class="tab-content">
-            <div id="step1"
-                class="tab-pane fade in active">
-                <?php //echo form_open('applicant/applicant_other_info?appno='.$_GET['appno']); ?>
-                <form id="form-process-education-info" enctype="multipart/form-data" method="post">
-                    <input type="hidden" name="<?php echo $this->security->get_csrf_token_name(); ?>" value="<?php echo $this->security->get_csrf_hash(); ?>" />
-
-                    <input type="hidden" name="appno" value="<?php echo $applicaitonStepOne[0]['application_no']?>" />
-                    <div class="box-body">
-                        <div class="name-sec col-xs-12 col-sm-5 col-md-12">
-                            <h4>25. Educational Qualifications <span class="note1"><strong></strong>(Fill in
-                                    all columns which are applicable to you)</span></h4>
-                        </div>
-
-	<div class="passport-sec col-xs-12 col-sm-12 col-md-12 pdleft pdright">
-<table class="table">
-<thead>
-    <th>Certificate/Degree</th>
-    <th>Country</th>
-    <th>Exam Board</th>
-    <th>Name of Institute/School</th>
-    <th>Subjects Covered</th>
-    <th>Year</th>
-    <th>Percentage(%)/Grade</th>
-</thead>
-
-<?php 
-$programs = $this->config->item('programme');						
-$program = $programs[$applicaitonStepOne[0]['programme']];
-$programmeId = (int)$applicaitonStepOne[0]['programme'];
-
-$rowsToShow = [];
-
-if (in_array($programmeId, [12, 13])) {
-    $rowsToShow = ['Secondary/High School', 'High School/College'];
-}
-elseif ($programmeId == 1) {
-    $rowsToShow = ['Secondary/High School', 'High School/College', 'Undergraduate'];
-}
-elseif ($programmeId == 2) {
-    $rowsToShow = ['Secondary/High School', 'High School/College', 'Undergraduate', 'Postgraduate'];
-}
-elseif ($programmeId == 4) {
-    $rowsToShow = ['Secondary/High School', 'High School/College', 'Undergraduate', 'Postgraduate', 'PhD'];
-}
-elseif ($programmeId == 8) {
-    $rowsToShow = ['Secondary/High School', 'High School/College', 'Undergraduate', 'Postgraduate', 'PhD'];
-}
-
+<?php
+// Dec 2026: rows, required rows and checks come from the validator so the page,
+// the browser checks (assets/site/main/js/a2a-eduform.js) and the server agree.
+$this->load->library('a2a_application_validator');
+$eduE = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); };
+$programmeId = !empty($applicaitonStepOne[0]['programme']) ? (int) $applicaitonStepOne[0]['programme'] : 0;
+$eduRows = A2a_application_validator::educationRows($programmeId);
 $countries = $this->common_model->getCountries();
+$eduCols = array(
+    'secondary/high_school' => array('school_leaving_country_x', 'school_leaving_board_name_x', 'school_leaving_university_x', 'school_leaving_subjects_x', 'school_leaving_year_x', 'school_leaving_percentage_x'),
+    'high_school/college'   => array('school_leaving_country', 'school_leaving_board_name', 'school_leaving_university', 'school_leaving_subjects', 'school_leaving_year', 'school_leaving_percentage'),
+    'undergraduate'         => array('ug_leaving_country', 'ug_leaving_board_name', 'ug_leaving_university', 'ug_leaving_subjects', 'ug_leaving_year', 'ug_leaving_percentage'),
+    'postgraduate'          => array('pg_leaving_country', 'pg_leaving_board_name', 'pg_leaving_university', 'pg_leaving_subjects', 'pg_leaving_year', 'pg_leaving_percentage'),
+    'phd'                   => array('phd_leaving_country', 'phd_leaving_board_name', 'phd_leaving_university', 'phd_leaving_subjects', 'phd_leaving_year', 'phd_leaving_percentage'),
+);
+$saved = !empty($applicaitonStepTwo[0]) ? $applicaitonStepTwo[0] : array();
+$thisYear = (int) date('Y');
+$eduUser = $this->session->userdata('user_data');
 ?>
-
-<tbody>
-
-<?php
-
-//print_r($applicaitonStepTwo);die; 
-foreach ($rowsToShow as $course) {
-
-    $req = '';
-    $star = '';
-
-    if($programmeId==2 && ($course=='Secondary/High School' || $course=='High School/College' || $course=='Undergraduate')){
-        $req='required="true"';
-        $star='<span class="text-red">*</span>';
-    }
-    elseif($programmeId==4 && ($course=='Secondary/High School' || $course=='High School/College' || $course=='Undergraduate' || $course=='Postgraduate')){
-        $req='required="true"';
-        $star='<span class="text-red">*</span>';
-    }
-	 elseif($programmeId==8 && ($course=='Secondary/High School' || $course=='High School/College' || $course=='Undergraduate' || $course=='Postgraduate')){
-        $req='required="true"';
-        $star='<span class="text-red">*</span>';
-    }
-    elseif($programmeId==1 && ($course=='Secondary/High School' || $course=='High School/College')){
-        $req='required="true"';
-        $star='<span class="text-red">*</span>';
-    }
-
-    $courseKey = strtolower(str_replace(' ','_',$course));
-	//country_strtolower(str_replace(' ','_',$course)); 
-
-    $countryField = 'country_'.$courseKey;
-    $boardField = 'board_'.$courseKey;
-    $instituteField = 'institute_'.$courseKey;
-    $subjectsField = 'subjects_'.$courseKey;
-    $yearField = 'year_'.$courseKey;
-    $percentageField = 'percentage_'.$courseKey;
-	
-if($course=='Secondary/High School'){
-	$countryFieldtb = 'school_leaving_country_x';
-    $boardFieldtb = 'school_leaving_board_name_x';
-    $instituteFieldtb = 'school_leaving_university_x';
-    $subjectsFieldtb = 'school_leaving_subjects_x';
-    $yearFieldtb = 'school_leaving_year_x';
-    $percentageFieldtb = 'school_leaving_percentage_x';	
-}
-if($course=='High School/College'){
-	$countryFieldtb = 'school_leaving_country';
-    $boardFieldtb = 'school_leaving_board_name';
-    $instituteFieldtb = 'school_leaving_university';
-    $subjectsFieldtb = 'school_leaving_subjects';
-    $yearFieldtb = 'school_leaving_year';
-    $percentageFieldtb = 'school_leaving_percentage';	
-}
-
-if($course=='Undergraduate'){
-	$countryFieldtb = 'ug_leaving_country';
-    $boardFieldtb = 'ug_leaving_board_name';
-    $instituteFieldtb = 'ug_leaving_university';
-    $subjectsFieldtb = 'ug_leaving_subjects';
-    $yearFieldtb = 'ug_leaving_year';
-    $percentageFieldtb = 'ug_leaving_percentage';	
-}
-
-if($course=='Postgraduate'){
-	$countryFieldtb = 'pg_leaving_country';
-    $boardFieldtb = 'pg_leaving_board_name';
-    $instituteFieldtb = 'pg_leaving_university';
-    $subjectsFieldtb = 'pg_leaving_subjects';
-    $yearFieldtb = 'pg_leaving_year';
-    $percentageFieldtb = 'pg_leaving_percentage';	
-}
-
-if($course=='PhD'){
-	$countryFieldtb = 'phd_leaving_country';
-    $boardFieldtb = 'phd_leavingphd_board_name';
-    $instituteFieldtb = 'phd_leaving_university';
-    $subjectsFieldtb = 'phd_leaving_subjects';
-    $yearFieldtb = 'phd_leaving_year';
-    $percentageFieldtb = 'phd_leaving_percentage';	
-}
-    $countryVal = (!empty($applicaitonStepTwo) && isset($applicaitonStepTwo[0][$countryFieldtb])) ? $applicaitonStepTwo[0][$countryFieldtb] : '';
-    $boardVal = (!empty($applicaitonStepTwo) && isset($applicaitonStepTwo[0][$boardFieldtb])) ? $applicaitonStepTwo[0][$boardFieldtb] : '';
-    $instituteVal = (!empty($applicaitonStepTwo) && isset($applicaitonStepTwo[0][$instituteFieldtb])) ? $applicaitonStepTwo[0][$instituteFieldtb] : '';
-    $subjectsVal = (!empty($applicaitonStepTwo) && isset($applicaitonStepTwo[0][$subjectsFieldtb])) ? $applicaitonStepTwo[0][$subjectsFieldtb] : '';
-    $yearVal = (!empty($applicaitonStepTwo) && isset($applicaitonStepTwo[0][$yearFieldtb])) ? $applicaitonStepTwo[0][$yearFieldtb] : '';
-    $percentageVal = (!empty($applicaitonStepTwo) && isset($applicaitonStepTwo[0][$percentageFieldtb])) ? $applicaitonStepTwo[0][$percentageFieldtb] : '';
-?>
-
-<tr>
-
-<td><?php echo $course; ?> <?php echo $star;?></td>
-
-<td>
-<select name="<?php echo $countryField;?>" class="selectpicker form-control" <?php echo $req;?>>
-<option value="">Country</option>
-
-<?php
-foreach ($countries as $country)
-{
-    $selected = ($countryVal == $country['id']) ? 'selected="selected"' : '';
-    echo '<option '.$selected.' value="'.$country['id'].'">'.$country['country_name'].'</option>';
-}
-?>
-</select>
-</td>
-
-<td>
-<input type="text" <?php echo $req;?> 
-name="<?php echo $boardField;?>" 
-value="<?php echo $boardVal;?>" 
-class="form-control">
-</td>
-
-<td>
-<input type="text" <?php echo $req;?> 
-name="<?php echo $instituteField;?>" 
-value="<?php echo $instituteVal;?>" 
-class="form-control">
-</td>
-
-<td>
-<input type="text" <?php echo $req;?> 
-name="<?php echo $subjectsField;?>" 
-value="<?php echo $subjectsVal;?>" 
-class="form-control">
-</td>
-
-<td>
-<input type="text" <?php echo $req;?> 
-name="<?php echo $yearField;?>" 
-value="<?php echo $yearVal;?>" 
-class="form-control">
-</td>
-
-<td>
-<input type="text" <?php echo $req;?> 
-name="<?php echo $percentageField;?>" 
-value="<?php echo $percentageVal;?>" 
-class="form-control">
-</td>
-
-</tr>
-
-<?php } ?>
-
-</tbody>
-</table>
-</div>
-					<div class="passport-sec col-xs-12 col-sm-12 col-md-12 pdleft pdright">
-                            <div class="name-sec col-xs-12 col-sm-6 col-md-12">
-                                <div class="form-group">
-                                    <span class="note1"><strong>Note : </strong>( For admission in any UG level course 
-                                      minimum 12 years of education school/college is required.<b>(Optional)</b></span>
-                                </div>
-                            </div>
-                        </div>
-					<div class="passport-sec col-xs-12 col-sm-12 col-md-12 pdleft pdright">
-                            <div class="name-sec col-xs-12 col-sm-6 col-md-12">
-                                <div class="form-group">
-                                    <span class="note1"><strong>Note : </strong>( For admission in any PG level course 
-                                      minimum 15 years of education school/college is required.<b>(Optional)</b></span>
-                                </div>
-                            </div>
-                        </div>
-
-      					<div class="passport-sec col-xs-12 col-sm-12 col-md-12 pdleft pdright">
-                            <div class="name-sec col-xs-12 col-sm-6 col-md-12">
-                                <div class="form-group">
-                                    <span class="note1"><strong>Note : </strong>( For admission in any PhD level course 
-                                      minimum 17 years of education school/college is required.<b>(Optional)</b></span>
-                                </div>
-                            </div>
-                        </div>
-      			
-                        <div class="name-sec col-xs-4 col-sm-2 col-md-7 pull-right">
-                            <div class="name-sec col-xs-4 col-sm-2 col-md-3 pull-right">
-                                <button type="submit" class="form-control capitalLetter sbmt">Next &nbsp;&nbsp;<span class="glyphicon glyphicon-forward"></span></button>
-                                <!-- <input type="submit" class="form-control sbmt" value="Next "/>-->
-                                <!--<a href="<?php echo site_url();?>applicant/applicant_other_info?appno=<?php echo html_escape($_GET['appno']); ?>" class="form-control sbmt">Save & Continue to Page 3</a>-->
-                            </div>
-
-                            <?php  
-					
-					if(!empty($applicaitonStepTwo))
-							{
-								?>
-                            <div class="name-sec col-xs-4 col-sm-2 col-md-4 pull-right">
-                                <a href="<?php echo site_url();?>applicant/applicant_education_info_prev?appno=<?php echo $applicaitonStepTwo[0]['application_no']; ?>"
-                                    target="_blank"
-                                    class="form-control  sbmt"><span></span>&nbsp;&nbsp;Preview</a>
-                            </div>
-
-                            <?php
-							}
-							else
-							{
-								?>
-
-                            <div class="name-sec col-xs-4 col-sm-2 col-md-4 pull-right">
-                                <a href="javascript:void(0);"
-                                    class="form-control sbmt"><span></span>&nbsp;&nbsp;Preview</a>
-                            </div>
-                            <?php
-							}
-					?>
-
-
-
-                            <!----<div class="name-sec col-xs-4 col-sm-2 col-md-4 pull-right">
-				  <a href="<?php echo site_url();?>applicant/applicant_personal_infoayush?appno=<?php echo html_escape($_GET['appno']); ?>" class="form-control sbmt"><span class="glyphicon glyphicon-backward"></span>&nbsp;&nbsp;Previous</a>
-				</div>--->
-
-                        </div>
-                    </div>
-                    <!-- /.box-body -->
-
-
-                    <?php echo form_close(); ?>
-            </div>
-
-
-        </div>
+<section class="meacontent">
+  <div class="edu-head">
+    <img src="<?php echo base_url(); ?>assets/site/main/images/indian-embelam.png" alt="">
+    <div>
+      <h3>Educational Qualifications</h3>
+      <p>Application Form for Scholarship through ICCR &middot; Item 25</p>
     </div>
+  </div>
+
+  <form id="form-process-education-info" method="post" novalidate>
+    <input type="hidden" name="<?php echo $this->security->get_csrf_token_name(); ?>" value="<?php echo $this->security->get_csrf_hash(); ?>" />
+    <input type="hidden" name="appno" value="<?php echo $eduE(isset($applicaitonStepOne[0]['application_no']) ? $applicaitonStepOne[0]['application_no'] : ''); ?>" />
+
+    <?php if (empty($eduRows)) { ?>
+      <div class="edu-alert">Please fill in and save <strong>Personal Details</strong> first. The qualifications asked for here depend on the Level of Course you choose there.</div>
+    <?php } else { ?>
+      <p class="edu-intro">Fill in every qualification marked <span class="edu-req">*</span>. Rows marked <em>(optional)</em> may be left empty, but if you start one, complete all its fields. Years must be in order (10th, then 12th, then degree).</p>
+
+      <?php $n = 0; foreach ($eduRows as $key => $r) { list($label, $required) = $r; $n++; $cols = $eduCols[$key];
+        $val = function ($i) use ($saved, $cols) { return isset($saved[$cols[$i]]) ? $saved[$cols[$i]] : ''; }; ?>
+      <fieldset class="edu-card" data-row="<?php echo $eduE($key); ?>" data-required="<?php echo $required ? '1' : '0'; ?>" data-label="<?php echo $eduE($label); ?>">
+        <legend><span class="edu-step"><?php echo $n; ?></span><?php echo $eduE($label); ?>
+          <?php echo $required ? '<span class="edu-req">*</span>' : '<em class="edu-opt">(optional)</em>'; ?></legend>
+
+        <div class="edu-field">
+          <label for="edu_country_<?php echo $n; ?>">Country</label>
+          <select id="edu_country_<?php echo $n; ?>" name="country_<?php echo $eduE($key); ?>" class="form-control" data-f="country">
+            <option value="">Select country</option>
+            <?php foreach ($countries as $c) { ?>
+              <option value="<?php echo $eduE($c['id']); ?>"<?php echo ((string) $val(0) === (string) $c['id']) ? ' selected' : ''; ?>><?php echo $eduE($c['country_name']); ?></option>
+            <?php } ?>
+          </select>
+        </div>
+        <div class="edu-field">
+          <label for="edu_board_<?php echo $n; ?>">Exam Board / University</label>
+          <input type="text" id="edu_board_<?php echo $n; ?>" name="board_<?php echo $eduE($key); ?>" class="form-control" maxlength="100" data-f="board" value="<?php echo $eduE($val(1)); ?>">
+        </div>
+        <div class="edu-field">
+          <label for="edu_inst_<?php echo $n; ?>">Name of Institute / School</label>
+          <input type="text" id="edu_inst_<?php echo $n; ?>" name="institute_<?php echo $eduE($key); ?>" class="form-control" maxlength="100" data-f="institute" value="<?php echo $eduE($val(2)); ?>">
+        </div>
+        <div class="edu-field">
+          <label for="edu_subj_<?php echo $n; ?>">Subjects Covered</label>
+          <input type="text" id="edu_subj_<?php echo $n; ?>" name="subjects_<?php echo $eduE($key); ?>" class="form-control" maxlength="100" data-f="subjects" placeholder="e.g. Physics, Chemistry, Biology" value="<?php echo $eduE($val(3)); ?>">
+        </div>
+        <div class="edu-two">
+          <div class="edu-field">
+            <label for="edu_year_<?php echo $n; ?>">Year of Passing</label>
+            <select id="edu_year_<?php echo $n; ?>" name="year_<?php echo $eduE($key); ?>" class="form-control" data-f="year">
+              <option value="">Select year</option>
+              <?php $sv = (string) $val(4); for ($y = $thisYear; $y >= A2a_application_validator::EDU_MIN_YEAR; $y--) { ?>
+                <option value="<?php echo $y; ?>"<?php echo $sv === (string) $y ? ' selected' : ''; ?>><?php echo $y; ?></option>
+              <?php } ?>
+            </select>
+          </div>
+          <div class="edu-field">
+            <label for="edu_pct_<?php echo $n; ?>">Percentage (%) / Grade</label>
+            <input type="text" id="edu_pct_<?php echo $n; ?>" name="percentage_<?php echo $eduE($key); ?>" class="form-control" maxlength="15" data-f="percentage" placeholder="e.g. 78.5 or A+" value="<?php echo $eduE($val(5)); ?>">
+          </div>
+        </div>
+      </fieldset>
+      <?php } ?>
+
+      <div class="edu-notes">
+        <strong>Note:</strong> UG courses need at least 12 years of school/college education, PG courses at least 15 years and PhD at least 17 years.
+      </div>
+    <?php } ?>
+
+    <div class="edu-actions">
+      <button type="submit" class="sbmt edu-next"<?php echo empty($eduRows) ? ' disabled' : ''; ?>>Next &gt;&gt;</button>
+      <?php if (!empty($applicaitonStepTwo)) { ?>
+        <a class="sbmt edu-prev" href="<?php echo site_url(); ?>applicant/applicant_education_info_prev?appno=<?php echo $eduE($applicaitonStepTwo[0]['application_no']); ?>" target="_blank" rel="noopener">Preview</a>
+      <?php } ?>
+    </div>
+    <div class="edu-saved" id="eduSaved">Your answers are saved in this browser as you type, so a refresh does not lose them. Press Next to save them to your application.</div>
+  </form>
 </section>
-
-<script>
-    var row = $(".attr");
-
-    function addRow() {
-        row.clone(true, true).appendTo("#TextBoxContainer").find("input").val("").end();
-    }
-
-    function removeRow(button) {
-        button.closest("tr.attr").remove();
-    }
-
-    $('#TextBoxContainer .attr:first-child').find('.remove').hide();
-
-    /* Doc ready */
-    $("#btnAdd").on('click', function () {
-        addRow();  
-        if($("#TextBoxContainer .attr").length > 1) {
-            // alert('hi');
-            //alert("Can't remove row.");
-            $(".remove").show();
-        }
-    });
-    $(".remove").on('click', function () {
-        if($("#TextBoxContainer .attr").size() == 1) {
-            //alert("Can't remove row.");
-            $(".remove").hide();
-        } else {
-            removeRow($(this));
-            
-            if($("#TextBoxContainer .attr").size() == 1) {
-                $(".remove").hide();
-            }
-            
-        }
-    });
-
-</script>
+<script>window.A2A_EDUFORM = <?php echo json_encode(array(
+  'uid' => isset($eduUser['userid']) ? (int) $eduUser['userid'] : 0,
+  'minYear' => A2a_application_validator::EDU_MIN_YEAR,
+  'maxYear' => $thisYear,
+), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;</script>
+<script src="<?php echo base_url(); ?>assets/site/main/js/a2a-eduform.js?v=20261201a"></script>

@@ -8532,7 +8532,7 @@ function educationSfsExists($userid) {
        }
        $success = $this->db->insert_id();
        if ($success > 0){
-           foreach($this->input->post('other_course_country') as $key=>$occ){
+           foreach((array) $this->input->post('other_course_country') as $key=>$occ){
                $clean['education_details_id'] = $success;
                $clean['other_course_country'] = $occ;
                $clean['other_course_university'] = $this->input->post('other_course_university')[$key];

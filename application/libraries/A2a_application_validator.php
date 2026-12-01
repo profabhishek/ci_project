@@ -261,6 +261,131 @@ class A2a_application_validator
         return array_values(array_unique($e));
     }
 
+    /* =====================================================================
+     * Education Details (step two) - Dec 2026
+     * ===================================================================== */
+
+    /** Earliest pass-out year accepted for any qualification. */
+    const EDU_MIN_YEAR = 1950;
+
+    /**
+     * Qualification rows shown for a Level of Course (programme id from step one),
+     * in order, as key => array(label, required). The page, the browser checks and
+     * the server check all use this one list.
+     */
+    public static function educationRows($programmeId)
+    {
+        $all = array(
+            'secondary/high_school' => 'Secondary / High School (10th)',
+            'high_school/college'   => 'Higher Secondary / College (12th)',
+            'undergraduate'         => 'Undergraduate',
+            'postgraduate'          => 'Postgraduate',
+            'phd'                   => 'PhD',
+        );
+        $show = array();
+        $need = array();
+        switch ((int) $programmeId) {
+            case 12: case 13: // Diploma / Certificate
+                $show = array('secondary/high_school', 'high_school/college');
+                break;
+            case 1:           // UG
+                $show = array('secondary/high_school', 'high_school/college', 'undergraduate');
+                $need = array('secondary/high_school', 'high_school/college');
+                break;
+            case 2:           // PG
+                $show = array('secondary/high_school', 'high_school/college', 'undergraduate', 'postgraduate');
+                $need = array('secondary/high_school', 'high_school/college', 'undergraduate');
+                break;
+            case 4: case 8:   // PhD / PhD (Ayush)
+                $show = array_keys($all);
+                $need = array('secondary/high_school', 'high_school/college', 'undergraduate', 'postgraduate');
+                break;
+        }
+        $rows = array();
+        foreach ($show as $k) {
+            $rows[$k] = array($all[$k], in_array($k, $need, true));
+        }
+        return $rows;
+    }
+
+    /**
+     * Validate the Education Details form.
+     * @param array $in          xss-cleaned POST
+     * @param int   $programmeId Level of Course saved in step one
+     * @param array $out         (by ref) cleaned values, same POST keys, ready for the model
+     * @return string[] errors (empty = valid)
+     */
+    public function validateEducation(array $in, $programmeId, &$out)
+    {
+        $out = array();
+        $e = array();
+        $rows = self::educationRows($programmeId);
+        if (empty($rows)) {
+            return array('Please complete and save Personal Details (Level of Course) first.');
+        }
+        $s = function ($k) use ($in) {
+            if (!isset($in[$k]) || is_array($in[$k])) { return ''; }
+            $v = strip_tags((string) $in[$k]);
+            $v = preg_replace('/[\x00-\x1F\x7F]/u', '', $v);
+            return trim(preg_replace('/\s+/u', ' ', $v));
+        };
+        $textRe  = '/^[\p{L}\p{N} .,&()\'\/:-]{2,100}$/u';
+        $gradeRe = '/^[A-Za-z0-9 .+%\/-]{1,15}$/';
+        $thisYear = (int) date('Y');
+        $prevYear = 0;
+        $prevLabel = '';
+        foreach ($rows as $key => $r) {
+            list($label, $required) = $r;
+            $v = array(
+                'country'    => $s('country_' . $key),
+                'board'      => $s('board_' . $key),
+                'institute'  => $s('institute_' . $key),
+                'subjects'   => $s('subjects_' . $key),
+                'year'       => $s('year_' . $key),
+                'percentage' => $s('percentage_' . $key),
+            );
+            $any = implode('', $v) !== '';
+            if (!$required && !$any) {
+                foreach ($v as $f => $x) { $out[$f . '_' . $key] = ''; }
+                continue; // optional row left empty
+            }
+            $missing = array();
+            foreach (array('country' => 'country', 'board' => 'exam board', 'institute' => 'institute / school',
+                           'subjects' => 'subjects', 'year' => 'year', 'percentage' => 'percentage / grade') as $f => $name) {
+                if ($v[$f] === '') { $missing[] = $name; }
+            }
+            if ($missing) {
+                $e[] = "$label: please fill in " . implode(', ', $missing) . '.';
+                continue;
+            }
+            $rowOk = true;
+            if (!ctype_digit($v['country']) || !$this->exists('iccr_countries', 'id', (int) $v['country'])) {
+                $e[] = "$label: please choose a valid country."; $rowOk = false;
+            }
+            foreach (array('board' => 'Exam board', 'institute' => 'Institute / school', 'subjects' => 'Subjects') as $f => $name) {
+                if (!preg_match($textRe, $v[$f])) {
+                    $e[] = "$label: $name may contain letters, digits, spaces and . , & ( ) ' / : - only (2 to 100 characters)."; $rowOk = false;
+                }
+            }
+            if (!preg_match('/^\d{4}$/', $v['year']) || (int) $v['year'] < self::EDU_MIN_YEAR || (int) $v['year'] > $thisYear) {
+                $e[] = "$label: year must be between " . self::EDU_MIN_YEAR . " and $thisYear."; $rowOk = false;
+            } elseif ($prevYear && (int) $v['year'] < $prevYear) {
+                $e[] = "$label: year ({$v['year']}) cannot be earlier than $prevLabel ($prevYear)."; $rowOk = false;
+            }
+            if (!preg_match($gradeRe, $v['percentage'])) {
+                $e[] = "$label: percentage / grade may contain letters, digits and . + % / - only (max 15 characters)."; $rowOk = false;
+            } elseif (preg_match('/^(\d{1,3}(?:\.\d{1,2})?)\s*%?$/', $v['percentage'], $m) && (float) $m[1] > 100) {
+                $e[] = "$label: percentage cannot be more than 100."; $rowOk = false;
+            }
+            if ($rowOk) {
+                $prevYear = (int) $v['year'];
+                $prevLabel = $label;
+            }
+            foreach ($v as $f => $x) { $out[$f . '_' . $key] = $x; }
+        }
+        return $e;
+    }
+
     /** Columns the applicant (via this validator) may write. Used by the model as a last guard. */
     public static function allowedColumns()
     {

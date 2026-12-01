@@ -1239,9 +1239,23 @@ class Applicant extends CI_Controller
 					//$clean = $this->security->xss_clean($this->input->post(NULL, TRUE)); 
 				   $cleanData = $this->security->xss_clean($this->input->post(NULL, TRUE));
 			  $clean =  $this->strip_quotes($cleanData);
-			 
-			 
-			  
+
+					// Dec 2026: check every field before anything is written (same rules as the page)
+					$this->load->library('a2a_application_validator');
+					$stepOne = $this->common_model->getApplicationStepOne($userId);
+					$programmeId = !empty($stepOne[0]['programme']) ? (int) $stepOne[0]['programme'] : 0;
+					$eduClean = array();
+					$eduErrors = $this->a2a_application_validator->validateEducation($clean, $programmeId, $eduClean);
+					if (!empty($eduErrors)) {
+						echo json_encode(array('status' => FALSE, 'message' => implode(' ', $eduErrors), 'errors' => $eduErrors));
+						return;
+					}
+					// keep only the checked qualification fields
+					foreach ($clean as $k => $v) {
+						if (preg_match('/^(country|board|institute|subjects|year|percentage)_/', $k)) { unset($clean[$k]); }
+					}
+					$clean = array_merge($clean, $eduClean);
+
 					if($this->common_model->educationExists($userId))
 					{    			
 						$result = $this->common_model->updateEducation($clean,$userId);	

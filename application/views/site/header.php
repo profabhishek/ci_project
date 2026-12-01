@@ -79,7 +79,7 @@ break;
 <script src="<?php echo base_url();?>assets/site/main/js/jquery-ui.js"></script>
 <script src="<?php echo base_url();?>assets/site/main/js/flip.js"></script>
 <script src="<?php echo base_url();?>assets/site/main/js/bootbox/bootbox.min.js"></script>
-<script src="<?php echo base_url();?>assets/site/main/js/custom.js?v=20261201" ></script>
+<script src="<?php echo base_url();?>assets/site/main/js/custom.js?v=20261201b" ></script>
 <script src="<?php echo base_url();?>assets/site/main/js/owl.carousel.js"></script>
 <script type="text/javascript">
 $(document).ready(function($) {

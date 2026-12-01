@@ -5294,6 +5294,7 @@ $("#form-process-education-info").submit(function () {
 		success: function (data) {
 			//alert(JSON.stringify(data.status));
 			if (data.status == true) {
+				if (window.a2aEduformSaved) { window.a2aEduformSaved(); }
 
 				$('#home').scrollTop();
 
@@ -5302,11 +5303,16 @@ $("#form-process-education-info").submit(function () {
 				setTimeout(function () { $('#otherinfo').trigger('click'); }, 500);
 				//location.href = baseURL + "applicant/dashboard";
 				//$( "#tab3default" );
-				$("#loader").hide();
+			} else if (window.a2aEduformServerError) {
+				window.a2aEduformServerError(data.message, data.errors);
+			} else {
+				alert(data.message || 'Could not save. Please try again.');
 			}
+			$("#loader").hide();
 		},
 		error: function (jqXHR, text, error) {
-
+			$("#loader").hide();
+			if (window.a2aEduformServerError) { window.a2aEduformServerError('Could not reach the server. Your answers are kept; please try again.'); }
 		}
 	});
 
