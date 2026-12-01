@@ -1,1070 +1,767 @@
 <?php
- //phpinfo(); 
+defined('BASEPATH') OR exit('No direct script access allowed');
+/*
+ * TEST COPY of the student registration form (Dec 2026) - unlisted page
+ * /regtest_a2a7k. Same field names and the same server handler
+ * (user/register) as the live form; only the layout and the browser-side
+ * checks are new. Every rule checked here is checked again on the server.
+ *
+ * - Single-column (vertical) layout, navy and white theme.
+ * - "Apply For" is the 4th field. The Date of Birth calendar stays locked
+ *   until Apply For is chosen, and only offers dates inside that
+ *   programme's age band (same table as helpers/a2a_eligibility_helper.php).
+ * - Changing Apply For clears the Date of Birth (and a DOB outside the band
+ *   clears Apply For), so a stale combination can never be submitted.
+ * - The DOB box cannot be typed into: the calendar opens on click.
+ * - "Save draft" keeps the answers in this browser only (localStorage),
+ *   so half-filled forms never reach the database. Passwords, captcha and
+ *   the passport image are never saved in a draft.
+ */
+$e = function ($s) { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); };
+$ageLimits  = isset($age_limits) ? $age_limits : array();
+$ageRefDate = isset($age_ref_date) ? $age_ref_date : '2026-07-01';
+$refLabel   = date('d M Y', strtotime($ageRefDate));
+$regOld     = $this->session->flashdata('reg_old');
+$msgType    = $this->session->flashdata('message_type');
+$countries  = $this->common_model->getCountriesByIdNotInCurrent();
+$programmes = array(
+    1  => 'UG (Ayush Scholarship)',
+    2  => 'PG (Ayush Scholarship)',
+    4  => 'PhD',
+    8  => 'PhD (Ayush Scholarship)',
+    12 => 'Diploma (Languages and Performing Arts only)',
+    13 => 'Certificate (Languages and Performing Arts only)',
+);
 ?>
 <style>
-  .progress {
-    border: 1px solid #cecece;
-    height: 22px;
-    margin-top: 5px;
+  /* ---------- Theme: navy and white (this page only) ---------- */
+  :root {
+    --rg-navy-950:#06142e; --rg-navy-900:#0a1f44; --rg-navy-800:#0f2d5c; --rg-navy-700:#163b78;
+    --rg-navy-100:#dfe8f6; --rg-navy-50:#f2f6fc; --rg-ink:#0f1b2d; --rg-muted:#52627a;
+    --rg-line:#d3dceb; --rg-err:#b42318; --rg-err-bg:#fef3f2; --rg-ok:#067647; --rg-ok-bg:#ecfdf3;
+    --rg-warn-bg:#fff8e6; --rg-gold:#f2b134;
+  }
+  body { background:#f4f7fb; }
+  /* Site header / footer polish on this page */
+  .a2a-utility { background:var(--rg-navy-950) !important; }
+  .a2a-brand   { background:#fff !important; border-bottom:3px solid var(--rg-gold); }
+  .a2a-nav     { background:linear-gradient(180deg,var(--rg-navy-800),var(--rg-navy-900)) !important; }
+  .a2a-footer  { background:var(--rg-navy-950) !important; color:#fff; border-top:3px solid var(--rg-gold); }
+  /* Menu no longer pushes the page sideways on 992-1200px screens */
+  @media (min-width:992px) {
+    .a2a-nav__collapse { min-width:0; flex-wrap:wrap; row-gap:0; }
+  }
+  @media (min-width:992px) and (max-width:1199px) {
+    .a2a-menu > li > a { padding:0 8px; font-size:13.5px; }
+    .a2a-actions .a2a-btn { padding-left:10px; padding-right:10px; }
   }
 
-  .alert {
-    margin: 12px auto 8px;
-    width: 85.5%;
-  }
+  .rg-page { max-width:760px; margin:28px auto 40px; padding:0 16px; color:var(--rg-ink); font-size:15px; float:none; }
+  .rg-hero { background:linear-gradient(135deg,var(--rg-navy-900),var(--rg-navy-700)); color:#fff;
+             border-radius:14px 14px 0 0; padding:22px 24px; display:flex; gap:16px; align-items:center; }
+  .rg-hero img { height:64px; width:auto; filter:brightness(0) invert(1); opacity:.95; }
+  .rg-hero h1 { font-size:21px; margin:0 0 4px; font-weight:700; color:#fff; letter-spacing:.2px; }
+  .rg-hero p  { margin:0; color:#dfe8f6; font-size:14px; }
+  .rg-badge   { display:inline-block; background:var(--rg-gold); color:var(--rg-navy-950); font-size:11px;
+                font-weight:700; border-radius:20px; padding:2px 10px; margin-left:6px; vertical-align:middle; }
+  .rg-card    { background:#fff; border:1px solid var(--rg-line); border-top:0; border-radius:0 0 14px 14px;
+                box-shadow:0 10px 30px -14px rgba(10,31,68,.25); padding:8px 24px 0; }
+  .rg-notice  { background:var(--rg-navy-50); border-left:4px solid var(--rg-navy-700); padding:12px 14px;
+                border-radius:6px; margin:16px 0 4px; font-size:13.5px; line-height:1.55; }
+  .rg-notice strong { color:var(--rg-navy-900); }
+  .rg-alert   { border-radius:8px; padding:12px 14px; margin:16px 0 0; font-size:14px; line-height:1.5; }
+  .rg-alert--err  { background:var(--rg-err-bg); border:1px solid #fecdca; color:var(--rg-err); }
+  .rg-alert--ok   { background:var(--rg-ok-bg); border:1px solid #abefc6; color:var(--rg-ok); }
+  .rg-alert--info { background:var(--rg-warn-bg); border:1px solid #f5d48a; color:#7a4b00; }
+  .rg-alert a { color:inherit; text-decoration:underline; }
+  .rg-alert ul { margin:6px 0 0 18px; padding:0; }
 
-  .note {
-    color: red;
-    float: left;
-    font-size: 10px;
-    font-weight: normal;
-    margin-left: 0;
-    padding: 0;
-    text-align: justify !important;
+  .rg-section { border:0; margin:22px 0 0; padding:0; min-width:0; }
+  .rg-section > legend { width:100%; border:0; font-size:16px; font-weight:700; color:var(--rg-navy-900);
+                         margin:0 0 12px; padding:0 0 8px; border-bottom:2px solid var(--rg-navy-100); }
+  .rg-step { display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px;
+             border-radius:50%; background:var(--rg-navy-800); color:#fff; font-size:12px; margin-right:8px; }
+  .rg-field { margin:0 0 16px; }
+  .rg-field > label, .rg-label { display:block; font-weight:600; font-size:14px; color:var(--rg-navy-900); margin:0 0 6px; }
+  .rg-req { color:var(--rg-err); margin-left:2px; }
+  .rg-input, .rg-page select.rg-input {
+    display:block; width:100%; height:44px; padding:9px 12px; font-size:15px; color:var(--rg-ink);
+    background:#fff; border:1px solid #b9c6da; border-radius:8px; box-shadow:none;
+    transition:border-color .15s, box-shadow .15s; }
+  .rg-input:focus { outline:0; border-color:var(--rg-navy-700); box-shadow:0 0 0 3px rgba(22,59,120,.18); }
+  .rg-input[disabled] { background:#eef2f8; color:#8a97ab; cursor:not-allowed; }
+  .rg-input.is-invalid { border-color:var(--rg-err); box-shadow:0 0 0 3px rgba(180,35,24,.12); }
+  .rg-input.is-valid   { border-color:#7fb89b; }
+  .rg-upper { text-transform:uppercase; }
+  .rg-help { font-size:12.5px; color:var(--rg-muted); margin-top:5px; line-height:1.45; }
+  .rg-err  { font-size:13px; color:var(--rg-err); margin-top:5px; }
+  .rg-err:empty { display:none; }
+  .rg-date-wrap { position:relative; }
+  .rg-date-wrap .fa { position:absolute; right:13px; top:13px; color:var(--rg-navy-700); pointer-events:none; }
+  .rg-date-wrap .rg-input { cursor:pointer; padding-right:38px; }
+  .rg-date-wrap .rg-input[disabled] { cursor:not-allowed; }
+  .rg-age { margin-top:6px; font-size:13px; color:var(--rg-navy-800); background:var(--rg-navy-50);
+            border-radius:6px; padding:6px 10px; display:none; }
+  .rg-radios label { font-weight:400; margin-right:22px; cursor:pointer; }
+  .rg-radios input { margin-right:6px; }
+  .rg-pwlist { list-style:none; margin:8px 0 0; padding:10px 12px; background:var(--rg-navy-50);
+               border-radius:8px; font-size:13px; display:none; }
+  .rg-pwlist li { padding:2px 0 2px 22px; position:relative; color:var(--rg-err); }
+  .rg-pwlist li::before { content:"\2715"; position:absolute; left:4px; }
+  .rg-pwlist li.ok { color:var(--rg-ok); }
+  .rg-pwlist li.ok::before { content:"\2713"; }
+  .rg-captcha { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .rg-captcha img { height:46px; border:1px solid var(--rg-line); border-radius:6px; background:#fff; }
+  .rg-captcha .rg-input { max-width:200px; }
+  .rg-linkbtn { background:none; border:0; color:var(--rg-navy-700); font-weight:600; padding:4px 6px; cursor:pointer; }
+  .rg-check { display:flex; gap:10px; align-items:flex-start; font-weight:400 !important; color:var(--rg-ink) !important; }
+  .rg-check input { margin-top:4px; flex:0 0 auto; }
+  .rg-actions { position:sticky; bottom:0; background:#fff; border-top:1px solid var(--rg-line);
+                margin:20px -24px 0; padding:14px 24px; border-radius:0 0 14px 14px;
+                display:flex; gap:10px; flex-wrap:wrap; justify-content:space-between; align-items:center; z-index:5; }
+  .rg-btn { border-radius:8px; padding:11px 22px; font-size:15px; font-weight:600; border:1px solid transparent; cursor:pointer; }
+  .rg-btn--primary { background:var(--rg-navy-800); color:#fff; }
+  .rg-btn--primary:hover, .rg-btn--primary:focus { background:var(--rg-navy-950); color:#fff; }
+  .rg-btn--primary[disabled] { opacity:.6; cursor:wait; }
+  .rg-btn--ghost { background:#fff; color:var(--rg-navy-800); border-color:var(--rg-navy-700); }
+  .rg-btn--ghost:hover { background:var(--rg-navy-50); }
+  .rg-draftmsg { font-size:13px; color:var(--rg-muted); width:100%; }
+  .rg-hidden { display:none !important; }
+  /* jQuery UI calendar in navy */
+  .ui-datepicker { z-index:2000 !important; font-size:14px; border:1px solid var(--rg-line) !important;
+                   border-radius:10px; box-shadow:0 14px 34px -12px rgba(10,31,68,.35); padding:6px; background:#fff; }
+  .ui-datepicker .ui-datepicker-header { background:var(--rg-navy-800); color:#fff; border:0; border-radius:8px; }
+  .ui-datepicker select.ui-datepicker-month, .ui-datepicker select.ui-datepicker-year { color:var(--rg-ink); font-size:13px; padding:2px; }
+  .ui-datepicker .ui-state-active, .ui-datepicker .ui-state-hover { background:var(--rg-navy-700) !important; color:#fff !important; border-color:var(--rg-navy-700) !important; }
+  .ui-datepicker .ui-state-disabled { opacity:.3; }
+  @media (max-width:520px) {
+    .rg-hero { padding:18px 16px; } .rg-hero img { height:48px; }
+    .rg-card { padding:4px 16px 0; } .rg-actions { position:static; margin:20px -16px 0; padding:12px 16px; }
+    .rg-actions .rg-btn { flex:1 1 auto; }
   }
-
-  #pswd_info {
-    background: #fefefe none repeat scroll 0 0;
-    border: 0 none;
-    border-radius: 5px;
-    bottom: 0;
-    box-shadow: 0 1px 3px #ccc;
-    font-size: 0.875em;
-    height: 174px;
-    padding: 11px;
-    position: absolute;
-    right: 0;
-    top: 68px;
-    width: 318px;
-    max-width: 90vw;
-  }
-
-  #pswd_info h4 {
-    border-bottom: 1px solid #cecece;
-    font-size: 15px;
-    font-weight: bold;
-    margin: 0 auto 3px;
-    padding: 0 0 6px;
-    text-align: center;
-    width: 98%;
-  }
-
-  #pswd_info ul {
-    height: 112px;
-  }
-
-  #pswd_info::before {
-    content: "\25B2";
-    position: absolute;
-    top: -12px;
-    left: 45%;
-    font-size: 14px;
-    line-height: 14px;
-    color: #ddd;
-    text-shadow: none;
-  }
-
-  .invalid {
-    background: url("../assets/site/main/img/invalid.png") no-repeat 0 50%;
-    padding-left: 22px;
-    line-height: 24px;
-    color: #ec3f41;
-    float: left;
-    width: 100%;
-  }
-
-  .valid {
-    content: "\2713";
-    background: rgba(0, 0, 0, 0) url("../assets/site/main/img/valid.png") no-repeat scroll 0 50%;
-    color: #3a7d34;
-    float: left;
-    line-height: 24px;
-    padding-left: 22px;
-    width: 100%;
-  }
-
-  #pswd_info {
-    display: none;
-  }
-
-  .note {
-    color: red;
-    float: left;
-    font-size: 13px;
-    font-weight: bold;
-    margin-left: 0;
-    padding: 0;
-    text-align: justify !important;
-  }
-
-  .col-xs-10.form_head {
-    margin-bottom: 140px;
-  }
-
-  .container .box.col-xs-6 {
-    padding-top: 25px;
-  }
-
-  .capitalLetter:valid {
-    text-transform: uppercase;
-  }
-
-  /* .capitalLetter::placeholder { text-transform: capitalize; } */
 </style>
 
-<link rel="stylesheet" href="<?php echo site_url(); ?>assets/site/main/css/intlTelInput.css" />
-
-
 <section class="meacontent">
-<div class="col-xs-10 form_head">
-    <img src="<?php echo site_url(); ?>assets/site/main/images/indian-embelam.png" alt="Indian Embelam">
-	<h3 class="text-center caps" style="color:blue">WELCOME TO A2A PORTAL</h3>
-    <h3 class="text-center caps">ICCR SCHOLARSHIP PROGRAMME 2026-27</h3>
-    <h5 class="text-center">STUDENT REGISTRATION FORM</h5>
-    <h5 class="text-center" style="color:#ffff12;font-size:23px;font-weight:bold;text-shadow:2px 2px 4px #000;">Please Read Guidelines Before Registration</h5>
-    <span class="text-center" style="color:red;font-size:18px;font-weight:bold;padding:13px 0;display: block;text-decoration: underline;">Applicant must note that the information to be provided by him/her on the A2A Portal should be correct and match with the supporting documents to be uploaded in the courses of application and verified by the Indian Mission and the Universities/Institutions at the time of award of scholarship/admission at the time of joining.
-	If any information found to be incorrect in any manner whatsoever, at any stage of the scholarship, application will be REJECTED immediately without any intimation.
-	Falsification of data or multiple applications will lead to automatic REJECTION of application at any stage of the scholarship process.
-       </span>
-    <!-- <span class="text-center" style="color:#00a716;font-size:16px;font-weight:bold;"><img src="<?php echo base_url();?>/assets/site/main/images/newnotification.gif.png"
-                    alt="new gif Image"> Before apply, kindly first register on <a href="https://studyinindia.gov.in" target="_blank">Study In India (SII)</a> portal.</span>  
-    <span class="text-center" style="color:Blue;font-size:15px;font-weight:bold;padding:8px 0;display:block;text-decoration:underline;">Applicants from Bangladesh are requested to kindly first register at Suborno Jayanti Portal (https://sjsdhaka.gov.in) and thereafter on A2A Portal for the ICCR Scholarship.</span>--> 
+<div class="rg-page">
+  <div class="rg-hero">
+    <img src="<?php echo base_url(); ?>assets/site/main/images/indian-embelam.png" alt="">
+    <div>
+      <h1>ICCR Scholarship Programme 2026-27 <span class="rg-badge">TEST COPY</span></h1>
+      <p>Student Registration Form &middot; A2A Portal</p>
     </div>
-  <?php
-  if ($this->session->flashdata('message_type') == "success") {
-  ?>
-    <div class="alert alert-success" role="alert">
-      <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-      <strong>Success!</strong> <?php echo $this->session->flashdata('success'); ?>
-    </div>
-  <?php
-  }
-  if ($this->session->flashdata('message_type') == "error") {
-  ?>
-    <div class="alert alert-error" role="alert" tabindex="-1" id="formErrorBox">
-      <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-      <strong>Error!</strong> <?php echo $this->session->flashdata('error'); ?>
-    </div>
-    <script>
-    // Move keyboard / screen-reader focus to the error message
-    document.addEventListener('DOMContentLoaded', function () {
-      var b = document.getElementById('formErrorBox');
-      if (b) { b.scrollIntoView({block: 'center'}); b.focus(); }
-    });
-    </script>
-  <?php
-  }
-
-  ?>
-
-  <div class="container" style="padding:0;min-height: 396px;">
-    <div class="box col-xs-6" style="margin-top: 60px;">
-      <!-- form start -->
-      <form id="identicalForm" action="<?php echo site_url(); ?>index.php/user/register" onsubmit="return validate_registration();" enctype="multipart/form-data" method="post" data-fv-framework="bootstrap" data-fv-icon-valid="glyphicon glyphicon-ok" data-fv-icon-invalid="glyphicon glyphicon-remove" data-fv-icon-validating="glyphicon glyphicon-refresh">
-        <div class="box-body">
-
-          <input type="hidden" name="<?php echo $this->security->get_csrf_token_name(); ?>" value="<?php echo $this->security->get_csrf_hash(); ?>">
-
-               
-          <div class="col-xs-2 col-md-3 col-sm-3">
-            <label for="student_title">Title <span class="text-red">*</span></label>
-            <select id="student_title" name="student_title" class="selectpicker form-control" required="true">
-              <?php
-              $title = '';
-              if ($applicaitonStepOne > 0) {
-                $title = $applicaitonStepOne[0]['student_title'];
-              }
-              if ($title == 1) {
-              ?>
-                <option value="">Title</option>
-                <option selected="selected" value="1">Mr</option>
-                <option value="2">Ms</option>
-                
-              <?php
-              }  else if ($title == 2) {
-              ?>
-                <option value="">Title</option>
-                <option value="1">Mr</option>
-                <option selected="selected" value="2">Ms</option>
-                
-              <?php
-              } else {
-              ?>
-                <option value="">Title</option>
-                <option value="1">Mr</option>
-                <option value="2">Ms</option>
-                
-              <?php
-              }
-              ?>
-            </select>
-          </div>
-          <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label for="gender">Gender <span class="text-red">*</span></label>
-            <div class="form-group">
-
-              <select class="form-control select2" title="Select your gender (Male/Female) as per your official records." name="gender" id="gender" style="width: 100%;" read only required="true">
-                <option value="">Select</option>
-                <option value="1">M</option>
-                <option value="2">F</option>
-              </select>
-            </div>
-          </div>
-          <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label for="country">Nationality<span class="text-red">*</span></label>
-            <div class="form-group">
-
-              <select class="form-control select2" title="Mention your nationality/citizenship (e.g., Nepalese, Bangladeshi, Sri Lankan)." name="country" id="country" style="width: 100%;" required="true">
-                <option value="">Select</option>
-                <?php
-                $countries = $this->common_model->getCountriesByIdNotInCurrent();
-                foreach ($countries as $country) {
-
-                  echo '<option value="' . $country['id'] . '">' . $country['country_name'] . '</option>';
-                }
-                ?>
-              </select>
-            </div>
-          </div>
-<div class="name-sec col-xs-12 col-sm-3 col-md-3 pdleft1">
-              <label for="dob">Date of Birth (MM/DD/YYYY) <span class="text-red">*</span></label>
-
-              <!-- Single date input -->
-              <input type="date" class="form-control" id="dob" name="dob" min="1900-01-01" max="2008-07-01" title="Note: If the date of birth is found to be different from the DOB in the passport column at any stage, your application/scholarship will be cancelled." required>
-
-              <!-- Hidden fields for existing backend -->
-              <input type="hidden" id="applicant_date" name="applicant_date">
-              <input type="hidden" id="applicant_month" name="applicant_month">
-              <input type="hidden" id="applicant_year" name="applicant_year">
-          </div>
-
-<script>
-document.getElementById('dob').addEventListener('change', function () {
-    if (!this.value) return;
-
-    const [year, month, day] = this.value.split("-");
-
-    // Set hidden fields
-    document.getElementById('applicant_date').value = day;
-    document.getElementById('applicant_month').value = month;
-    document.getElementById('applicant_year').value = year;
-
-    // =====================
-    // AGE VALIDATION (18+ as on 01/07/2026)
-    // =====================
-
-    const dob = new Date(year, month - 1, day);
-
-    // Fixed reference date ? 1 July 2026
-    const referenceDate = new Date(2026, 6, 1); // Month is 0-based (6 = July)
-
-    let age = referenceDate.getFullYear() - dob.getFullYear();
-    const monthDiff = referenceDate.getMonth() - dob.getMonth();
-
-    if (monthDiff < 0 || (monthDiff === 0 && referenceDate.getDate() < dob.getDate())) {
-        age--;
-    }
-
-    // D-01: upper age limit per programme (same table as helpers/a2a_eligibility_helper.php)
-    // Diploma/Certificate (12,13 - languages & performing arts): no ICCR upper limit
-    var A2A_MAX_AGE = {1:35, 2:35, 4:40, 8:40, 12:null, 13:null};
-    var ctSel = document.getElementById('apply_course_type');
-    var maxAge = (ctSel && ctSel.value in A2A_MAX_AGE) ? A2A_MAX_AGE[ctSel.value] : 40;
-
-    if (age < 18) {
-        alert('Applicant must be at least 18 years old as on 01 July 2026.');
-        document.getElementById('dob').value = ''; // clear DOB instead of reload
-    } else if (maxAge !== null && (age > maxAge || (age === maxAge && (monthDiff !== 0 || referenceDate.getDate() !== dob.getDate())))) {
-        alert('For the selected programme the maximum age is ' + maxAge + ' years as on 01 July 2026.');
-        document.getElementById('dob').value = '';
-    }
-});
-// Re-check the DOB when the programme changes (select2 fires jQuery change)
-document.addEventListener('DOMContentLoaded', function () {
-    var ct = document.getElementById('apply_course_type');
-    if (!ct) return;
-    var recheck = function () {
-        var d = document.getElementById('dob');
-        if (d && d.value) { d.dispatchEvent(new Event('change')); }
-    };
-    if (window.jQuery) { jQuery(ct).on('change', recheck); }
-    else { ct.addEventListener('change', recheck); }
-});
-</script>
-
-
-
-          </div>
-        
-          <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label for="mobile_no">Mobile Number <span class="text-red">*</span></label>
-            <!-- <span class="note">Please enter country code before your mobile no. Like +91 for India</span> -->
-            <div class="form-group">
-              <input type="text" class="form-control" id="mobile_no" pattern="^[0-9\+]+$" title="Provide your active mobile number with country code. This will be used for communication." name="mobile_no" placeholder="Like +918750859869" required="true" maxlength="20">
-              <!-- <span class="note">Please enter country code before your mobile no. Like +91 for India</span> -->
-            </div>
-          </div>
-
-          <div class="name-sec col-xs-12 col-sm-2 col-md-3">
-            <label for="emailId">Email address <span class="text-red">*</span></label>
-            <div class="form-group">
-              <input type="email" class="form-control" id="emailId" title="Note: Please note that all updates will be sent on the mail address provided in this column. ICCR will not be responsible if it is incorrect or invalid. No changes would be allowed in this column at any stage." name="emailId" placeholder="Enter email" required="true" maxlength="40" re>
-            </div>
-          </div>
-        
-        
-          <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label for="student_fname">First Name <span class="text-red">*</span></label>
-            <div class="form-group">
-              <input class="form-control capitalLetter" id="student_fname" pattern="^[a-zA-Z ]+$" title="Enter your first name exactly as it appears on your passport." name="student_fname" placeholder="Enter First Name" required="true" maxlength="15">
-            </div>
-          </div>
-          <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label for="student_mname">Middle Name </label>
-            <div class="form-group">
-              <input class="form-control capitalLetter" id="student_mname" pattern="^[a-zA-Z ]+$" title="If you have a middle name, enter it here. Leave blank if not applicable." name="student_mname" placeholder="Enter Middle Name" maxlength="15">
-            </div>
-          </div>
-          <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label for="student_lname">Last Name<span class="text-red">*</span></label>
-            <div class="form-group">
-              <input class="form-control capitalLetter" id="student_lname" pattern="^[a-zA-Z ]+$" title="Enter your family/surname as per your passport." name="student_lname" placeholder="Enter Last Name" required="true" maxlength="15">
-            </div>
-          </div>
-		            <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label for="unique_id">Citizenship/Local/Domestic Number<span class="text-red">*</span></label>
-            <div class="form-group">
-              <input type="text" class="form-control capitalLetter" title="Provide your National identity number/Local ID issued by your country as identity proof." id="unique_id" name="unique_id" placeholder="Citizenship/Unique ID" required="true" maxlength="20" pattern="^[A-Za-z0-9\/\-]{3,20}$"/>
-            </div>
-          </div>
-        <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label for="parentdetail">Parent Details <span class="text-red">*</span></label>
-            <div class="form-group">
-
-              <select class="form-control select2" title="Select your Parent Details" name="parent_type" id="parentdetail" style="width: 100%;"  required="true">
-                <option value="">Select</option>
-                <option value="1">Father</option>
-                <option value="2">Mother</option>
-                <option value="3">Father &amp; Mother</option>
-                <option value="4">Gaurdian</option>
-              </select>
-            </div>
-          </div>
-
-          <div id="father_section">
-          <div class="name-sec col-xs-12 col-sm-3 col-md-3" >
-            <label for="father_fname">Father's First Name <span class="text-red">*</span></label>
-            <div class="form-group">
-              <input class="form-control capitalLetter" id="father_fname" pattern="^[a-zA-Z ]+$" title="Enter your father’s first name." name="father_fname" placeholder="Enter First Name" required="true" maxlength="15">
-            </div>
-          </div>
-          
-          <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label for="father_mname">Father's Middle Name </label>
-            <div class="form-group">
-              <input class="form-control capitalLetter" id="father_mname" pattern="^[a-zA-Z ]+$" title="Provide your father’s middle name (if any). Leave blank if not applicable." name="father_mname" placeholder="Enter Middle Name" maxlength="15">
-            </div>
-          </div>
-          <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label for="father_lname">Father's Last Name <span class="text-red">*</span></label>
-            <div class="form-group">
-              <input class="form-control capitalLetter" id="father_lname" pattern="^[a-zA-Z ]+$" title="Enter your father’s surname/family name." name="father_lname" placeholder="Enter Last Name" required="true" maxlength="15">
-            </div>
-          </div>
-        </div>
-        <div id="mother_section">
-          <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label for="mother_fname">Mother's First Name <span class="text-red">*</span></label>
-            <div class="form-group">
-              <input class="form-control capitalLetter" id="mother_fname" pattern="^[a-zA-Z ]+$" title="Enter your mother’s first name." name="mother_fname" placeholder="Enter First Name" required="true" maxlength="15">
-            </div>
-          </div>
-          <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label for="mother_mname">Mother's Middle Name </label>
-            <div class="form-group">
-              <input class="form-control capitalLetter" id="mother_mname" pattern="^[a-zA-Z ]+$" title="Provide your mothers middle name (if any). Leave blank if not applicable." name="mother_mname" placeholder="Enter Middle Name" maxlength="15">
-            </div>
-          </div>
-          <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label for="mother_lname">Mother's Last Name <span class="text-red">*</span></label>
-            <div class="form-group">
-              <input class="form-control capitalLetter" id="mother_lname" pattern="^[a-zA-Z ]+$" title="Enter your mother’s surname/family name." name="mother_lname" placeholder="Enter Last Name" required="true" maxlength="15">
-            </div>
-          </div>
-        </div>
-<div id="guardian_section" style="display:none;">
-   <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-      <label>Guardian's First Name <span class="text-red">*</span></label>
-      <input class="form-control capitalLetter" name="gurdian_fname" id="guardian_fname" maxlength="15" pattern="^[a-zA-Z ]+$" title="Provide your guardian’s first name"  placeholder="Enter First Name" required="true">
-   </div>
-  <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label for="gurdian_mname">Guardian's Middle Name </label>
-            <div class="form-group">
-              <input class="form-control capitalLetter" id="gurdian_mname" pattern="^[a-zA-Z ]+$" title="Provide your guardian’s middle name (if any). Leave blank if not applicable." name="gurdian_mname" placeholder="Enter Middle Name" maxlength="15" required="false">
-            </div>
-          </div>
-          <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label for="gurdian_lname">Guardian's Last Name <span class="text-red">*</span></label>
-            <div class="form-group">
-              <input class="form-control capitalLetter" id="gurdian_lname" pattern="^[a-zA-Z ]+$" title="Enter your guardians surname/family name." name="gurdian_lname" placeholder="Enter Last Name"  maxlength="15">
-            </div>
-          </div>
-</div>
-
-
-
-
-          <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label for="apply_course_type">Apply For<span class="text-red">*</span></label>
-            <div class="form-group">
-
-              <select class="form-control select2" name="apply_course_type" id="apply_course_type" title="Select the program/level you are applying for-> UG(18-35), PG(18-35), PhD(18-40), Diploma/Certificate in Languages/Performing Arts (18+, no ICCR upper limit). Age as on 01 July 2026." style="width: 100%;" required="true">
-                <option value="">Select</option>
-                <option value="1">UG(Ayush Scholarship)</option>
-                <option value="2">PG(Ayush Scholarship)</option>
-                <option value="4">PhD(upto 40 yrs)</option>
-				<option value="8">PhD(Ayush Scholarship)</option>
-                <option value="12">Diploma (only for Languages and Performing Arts)(18+ yrs) </option>
-                <option value="13">Certificate (only for Languages and Performing Arts)(18+ yrs) </option>                
-              </select>
-            </div>
-          </div>
-
-
-          <!-- <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label for="apply_indian_course_type">Select Course<span class="text-red">*</span></label>
-            <div class="form-group">
-
-              <select class="form-control select2" name="apply_indian_course_type" id="apply_indian_course_type" style="width: 100%;" required="true">
-                <option value="">Select</option>
-                <option value="1">General Courses</option>
-                <option value="2">Hindi Course</option>
-                <option value="3">Sanskrit Course</option>
-                <option value="4">Indian Art</option>
-                <option value="5">Indian Painting</option>
-                <option value="6">Indian Culture</option>
-                <option value="7">Indian Religion</option>
-              </select>
-            </div>
-          </div> -->
-
-
-          <!--<div class="name-sec col-xs-12 col-sm-3 col-md-3 pdleft1">
-            <label for="applicant_date">Date of Birth (DD/MM/YYYY) <span class="text-red">*</span></label>
-            <div class="form-group col-md-4 pdleft">
-              <select class="form-control" id="applicant_date" name="applicant_date" title="Note: If the date of birth is found to be different from the DOB in the passport column at any stage, your application/scholarship will be cancelled." required="true">
-                <option value="">Date</option>
-                <option value="01">01</option>
-                <option value="02">02</option>
-                <option value="03">03</option>
-                <option value="04">04</option>
-                <option value="05">05</option>
-                <option value="06">06</option>
-                <option value="07">07</option>
-                <option value="08">08</option>
-                <option value="09">09</option>
-                <option value="10">10</option>
-                <option value="11">11</option>
-                <option value="12">12</option>
-                <option value="13">13</option>
-                <option value="14">14</option>
-                <option value="15">15</option>
-                <option value="16">16</option>
-                <option value="17">17</option>
-                <option value="18">18</option>
-                <option value="19">19</option>
-                <option value="20">20</option>
-                <option value="21">21</option>
-                <option value="22">22</option>
-                <option value="23">23</option>
-                <option value="24">24</option>
-                <option value="25">25</option>
-                <option value="26">26</option>
-                <option value="27">27</option>
-                <option value="28">28</option>
-                <option value="29">29</option>
-                <option value="30">30</option>
-                <option value="31">31</option>
-              </select>-->
-              <!-- <input  class="form-control datepicker_register" readonly="true" data-provide="datepicker_register" id="dob" name="dob" placeholder="Enter Date of Birth" required="true">-->
-           <!-- </div>
-            <div class="form-group col-md-4 pdleft">
-              <select class="form-control" id="applicant_month" name="applicant_month" required="true">
-                <option value="">Month</option>
-                <option value="01">01</option>
-                <option value="02">02</option>
-                <option value="03">03</option>
-                <option value="04">04</option>
-                <option value="05">05</option>
-                <option value="06">06</option>
-                <option value="07">07</option>
-                <option value="08">08</option>
-                <option value="09">09</option>
-                <option value="10">10</option>
-                <option value="11">11</option>
-                <option value="12">12</option>
-              </select>
-            </div>
-            <div class="form-group col-md-4 pdleft" style="padding-right:0;">
-              <select class="form-control" id="applicant_year" name="applicant_year" onchange="validateDob();" required="true">
-                <option value="">Year</option>
-                <option value="1957">1957</option>
-                <option value="1958">1958</option>
-                <option value="1959">1959</option>
-                <option value="1960">1960</option>
-                <option value="1961">1961</option>
-                <option value="1962">1962</option>
-                <option value="1963">1963</option>
-                <option value="1964">1964</option>
-                <option value="1965">1965</option>
-                <option value="1966">1966</option>
-                <option value="1967">1967</option>
-                <option value="1968">1968</option>
-                <option value="1969">1969</option>
-                <option value="1970">1970</option>
-                <option value="1971">1971</option>
-                <option value="1972">1972</option>
-                <option value="1973">1973</option>
-                <option value="1974">1974</option>
-                <option value="1975">1975</option>
-                <option value="1976">1976</option>
-                <option value="1977">1977</option>
-                <option value="1978">1978</option>
-                <option value="1979">1979</option>
-                <option value="1980">1980</option>
-                <option value="1981">1981</option>
-                <option value="1982">1982</option>
-                <option value="1983">1983</option>
-                <option value="1984">1984</option>
-                <option value="1985">1985</option>
-                <option value="1986">1986</option>
-                <option value="1987">1987</option>
-                <option value="1988">1988</option>
-                <option value="1989">1989</option>
-                <option value="1990">1990</option>
-                <option value="1991">1991</option>
-                <option value="1992">1992</option>
-                <option value="1993">1993</option>
-                <option value="1994">1994</option>
-                <option value="1995">1995</option>
-                <option value="1996">1996</option>
-                <option value="1997">1997</option>
-                <option value="1998">1998</option>
-                <option value="1999">1999</option>
-                <option value="2000">2000</option>
-                <option value="2001">2001</option>
-                <option value="2002">2002</option>
-                <option value="2003">2003</option>
-                <option value="2004">2004</option>
-                <option value="2005">2005</option>
-                <option value="2006">2006</option>
-                <option value="2007">2007</option>
-              </select>
-            </div>-->
-          
-          	
-        
-
-          <div class="name-sec col-xs-12 col-sm-2 col-md-3">
-            <label for="password">Password <span class="text-red">*</span></label>
-            <div class="form-group">
-              <input class="form-control" type="password" id="password" title="Create a strong password for your application portal login. Using  letters, numbers, and special characters." name="password" placeholder="Enter Password" required="true" maxlength="40" aria-describedby="pswd_info" autocomplete="new-password">
-              <div id="pswd_info" aria-live="polite">
-                <h4>Password must meet below requirements:</h4>
-                <ul>
-                  <li id="letter" class="invalid">At least <strong>one small letter</strong></li>
-                  <li id="capital" class="invalid">At least <strong>one capital letter</strong></li>
-                  <li id="number" class="invalid">At least <strong>one numeric value</strong></li>
-                  <li id="length" class="invalid">Be at least <strong>8 characters</strong></li>
-                  <li id="specChar" class="invalid">At least <strong>one special character</strong></li>
-                </ul>
-              </div>
-            </div>
-          </div>
-
-          <div class="name-sec col-xs-12 col-sm-2 col-md-3">
-            <label for="cpassword">Confirm Password <span class="text-red">*</span></label>
-            <div class="form-group">
-
-              <input type="password" data-fv-identical="true" data-fv-identical-field="password" data-fv-identical-message="The password and its confirm are not the same" title="Re-enter the same password to confirm it. Both must match." class="form-control" id="cpassword" name="cpassword" placeholder="Re-Enter Password" required="true" autocomplete="new-password">
-              <span class="note cpassmatch" role="status" aria-live="polite"></span>
-            </div>
-          </div>
-		  
-		  <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label for="passport_no">Passport No. <span class="text-red">*</span></label>
-            <div class="form-group">
-              <input type="text" class="form-control capitalLetter" title="Note: If there is any discrepancy in the passport at any stage, your application/scholarship will be cancelled.
-Note: Please note that no Local Ids to be mentioned in this column." id="passport_no" name="passport_no" placeholder="Enter Passport" maxlength="10" pattern="^[A-Za-z0-9]{6,10}$" required="true">
-            </div>
-          </div>
-          
-          <div class="name-sec col-xs-12 col-sm-2 col-md-3">
-            <label for="fileInput">Upload Passport Image(jpg|jpeg|png)(max 1 MB)<span class="text-red">*</span></label>
-            <div class="form-group">
-			<input type="file" name="passport" id="fileInput" accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="form-control" title="Note: Upload your passport image. No other file shpuld be uploaded." required>
-              
-            </div>
-          </div>
-
-          
-          <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label id="isindian_label">Currently Staying In India <span class="text-red">*</span></label>
-            <div class="form-group" role="radiogroup" aria-labelledby="isindian_label">
-              <input value="1" type="radio" name="isindian" title="Select Yes if you are presently residing in India, otherwise select No." required="true"> Yes
-              <input class="minimal" checked="true" value="2" type="radio" name="isindian" required="true"> No
-            </div>
-          </div>
-
-          <div class="name-sec col-xs-12 col-sm-3 col-md-3">
-            <label for="userCaptcha">Enter Text as Displayed Below <span class="text-red">*</span></label><br>
-            <div class="form-group col-md-6 pdleft">
-              <input type="text" autocomplete="off" title="Type the characters shown in the image/text box (captcha) to verify that you are a genuine applicant." name="userCaptcha" id="userCaptcha" class="form-control" required placeholder="Enter text" required="true" maxlength="5" />
-            </div>
-            <a href="javascript:void(0);" id="refreshImg" class="reload-captcha" role="button" aria-label="Show a new captcha image">&nbsp;<i class="fa fa-refresh" aria-hidden="true"></i></a>
-            <div class="form-group col-md-6">
-              <img id="captchid" src="<?php echo $captcha['image_src']; ?>" alt="Captcha: type the letters shown in this image" style="max-width:100%;height:auto;"/>
-            </div>
-          </div>
-        </div>
-
-        <div class="col-xs-12" style="margin:8px 0 4px;">
-          <div class="checkbox">
-            <label for="guidelines_ack" style="font-weight:normal;">
-              <input type="checkbox" id="guidelines_ack" name="guidelines_ack" value="1" required="true">
-              I have read the <a href="<?php echo base_url(); ?>assets/site/docs/Policy_Guidelines.pdf" target="_blank" rel="noopener noreferrer">Scholarship Guidelines (PDF, opens in a new tab)</a>
-              and confirm that the information I give is correct. <span class="text-red">*</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- /.box-body -->
-
-        <div class="box-footer">
-          <button type="submit" class="btn btn-primary" id="submit">Submit</button>
-        </div>
-      </form>
-
-      <!--<a href="http://a2ascholarships.iccr.gov.in/home/sfs_register"> For Afghanistan Strudents - Click Here</a> -->
-    </div>
-    <!-- /.box -->
-
   </div>
 
+  <div class="rg-card">
+    <div class="rg-notice" role="note">
+      <strong>Please read before you register.</strong> The information you give must match the documents you upload later;
+      they are checked by the Indian Mission and the University. Incorrect information, falsified data or more than one
+      application will lead to <strong>rejection at any stage</strong>.
+      <a href="<?php echo base_url(); ?>assets/site/docs/Policy_Guidelines.pdf" target="_blank" rel="noopener noreferrer">Scholarship Guidelines (PDF)</a>
+    </div>
+
+    <?php if ($msgType === 'success') { ?>
+      <div class="rg-alert rg-alert--ok" role="status" id="rgServerOk"><strong>Registered.</strong> <?php echo $this->session->flashdata('success'); ?></div>
+    <?php } elseif ($msgType === 'error') { ?>
+      <div class="rg-alert rg-alert--err" role="alert" tabindex="-1" id="rgServerErr">
+        <strong>Please correct the following:</strong><br><?php echo $this->session->flashdata('error'); ?>
+        <div style="margin-top:6px;font-size:13px;">Your other answers are kept. Please enter the password, confirm password, captcha and passport image again.</div>
+      </div>
+    <?php } ?>
+    <div class="rg-alert rg-alert--err rg-hidden" role="alert" tabindex="-1" id="rgSummary"></div>
+    <div class="rg-alert rg-alert--info rg-hidden" role="status" id="rgDraftBanner"></div>
+
+    <form id="rgForm" action="<?php echo site_url('user/register'); ?>" method="post" enctype="multipart/form-data" novalidate autocomplete="off">
+      <input type="hidden" name="<?php echo $this->security->get_csrf_token_name(); ?>" value="<?php echo $this->security->get_csrf_hash(); ?>">
+      <input type="hidden" name="reg_return" value="regtest_a2a7k">
+
+      <!-- 1. Basic details -->
+      <fieldset class="rg-section">
+        <legend><span class="rg-step">1</span>Basic details</legend>
+
+        <div class="rg-field">
+          <label for="student_title">Title<span class="rg-req">*</span></label>
+          <select id="student_title" name="student_title" class="rg-input" required>
+            <option value="">Select title</option>
+            <option value="1">Mr</option>
+            <option value="2">Ms</option>
+          </select>
+          <div class="rg-err" id="err_student_title"></div>
+        </div>
+
+        <div class="rg-field">
+          <label for="gender">Gender<span class="rg-req">*</span></label>
+          <select id="gender" name="gender" class="rg-input" required>
+            <option value="">Select gender</option>
+            <option value="1">Male</option>
+            <option value="2">Female</option>
+          </select>
+          <div class="rg-help">Set automatically from Title (Mr = Male, Ms = Female).</div>
+          <div class="rg-err" id="err_gender"></div>
+        </div>
+
+        <div class="rg-field">
+          <label for="country">Nationality<span class="rg-req">*</span></label>
+          <select id="country" name="country" class="rg-input" required>
+            <option value="">Select nationality</option>
+            <?php foreach ($countries as $c) { ?>
+              <option value="<?php echo $e($c['id']); ?>"><?php echo $e($c['country_name']); ?></option>
+            <?php } ?>
+          </select>
+          <div class="rg-err" id="err_country"></div>
+        </div>
+
+        <div class="rg-field">
+          <label for="apply_course_type">Apply For<span class="rg-req">*</span></label>
+          <select id="apply_course_type" name="apply_course_type" class="rg-input" required>
+            <option value="">Select programme</option>
+            <?php foreach ($programmes as $id => $label) {
+              $lim = isset($ageLimits[$id]) ? $ageLimits[$id] : array('min' => 18, 'max' => null);
+              $band = $lim['max'] === null ? $lim['min'] . '+ yrs' : $lim['min'] . '-' . $lim['max'] . ' yrs'; ?>
+              <option value="<?php echo (int) $id; ?>"><?php echo $e($label . ' (' . $band . ')'); ?></option>
+            <?php } ?>
+          </select>
+          <div class="rg-help">Age is counted as on <?php echo $e($refLabel); ?>. Changing this clears the Date of Birth.</div>
+          <div class="rg-err" id="err_apply_course_type"></div>
+        </div>
+
+        <div class="rg-field">
+          <label for="dob_display">Date of Birth (as in passport)<span class="rg-req">*</span></label>
+          <div class="rg-date-wrap" id="dobWrap" title="Fill the Apply For in the form first">
+            <input type="text" id="dob_display" class="rg-input" readonly disabled
+                   placeholder="Fill the Apply For in the form first" aria-describedby="dobHelp err_dob">
+            <i class="fa fa-calendar" aria-hidden="true"></i>
+          </div>
+          <input type="hidden" id="dob" name="dob">
+          <input type="hidden" id="applicant_date" name="applicant_date">
+          <input type="hidden" id="applicant_month" name="applicant_month">
+          <input type="hidden" id="applicant_year" name="applicant_year">
+          <div class="rg-help" id="dobHelp">Click the box to open the calendar. Only dates allowed for the selected programme can be picked.</div>
+          <div class="rg-age" id="dobAge" aria-live="polite"></div>
+          <div class="rg-err" id="err_dob"></div>
+        </div>
+
+        <div class="rg-field">
+          <span class="rg-label" id="isindian_label">Currently staying in India<span class="rg-req">*</span></span>
+          <div class="rg-radios" role="radiogroup" aria-labelledby="isindian_label">
+            <label><input type="radio" name="isindian" value="1">Yes</label>
+            <label><input type="radio" name="isindian" value="2" checked>No</label>
+          </div>
+          <div class="rg-err" id="err_isindian"></div>
+        </div>
+      </fieldset>
+
+      <!-- 2. Applicant name -->
+      <fieldset class="rg-section">
+        <legend><span class="rg-step">2</span>Applicant name (as in passport)</legend>
+        <div class="rg-field">
+          <label for="student_fname">First Name<span class="rg-req">*</span></label>
+          <input type="text" id="student_fname" name="student_fname" class="rg-input rg-upper" maxlength="15" required data-rule="name" data-label="First Name">
+          <div class="rg-err" id="err_student_fname"></div>
+        </div>
+        <div class="rg-field">
+          <label for="student_mname">Middle Name</label>
+          <input type="text" id="student_mname" name="student_mname" class="rg-input rg-upper" maxlength="15" data-rule="name" data-label="Middle Name">
+          <div class="rg-help">Leave blank if not applicable.</div>
+          <div class="rg-err" id="err_student_mname"></div>
+        </div>
+        <div class="rg-field">
+          <label for="student_lname">Last Name<span class="rg-req">*</span></label>
+          <input type="text" id="student_lname" name="student_lname" class="rg-input rg-upper" maxlength="15" required data-rule="name" data-label="Last Name">
+          <div class="rg-err" id="err_student_lname"></div>
+        </div>
+      </fieldset>
+
+      <!-- 3. Contact and identity -->
+      <fieldset class="rg-section">
+        <legend><span class="rg-step">3</span>Contact and identity</legend>
+        <div class="rg-field">
+          <label for="mobile_no">Mobile Number (with country code)<span class="rg-req">*</span></label>
+          <input type="tel" id="mobile_no" name="mobile_no" class="rg-input" maxlength="16" placeholder="e.g. +8801712345678" required>
+          <div class="rg-err" id="err_mobile_no"></div>
+        </div>
+        <div class="rg-field">
+          <label for="emailId">Email Address<span class="rg-req">*</span></label>
+          <input type="email" id="emailId" name="emailId" class="rg-input" maxlength="40" required>
+          <div class="rg-help">All updates are sent here. It cannot be changed later.</div>
+          <div class="rg-err" id="err_emailId"></div>
+        </div>
+        <div class="rg-field">
+          <label for="unique_id">Citizenship / Local / Domestic ID Number<span class="rg-req">*</span></label>
+          <input type="text" id="unique_id" name="unique_id" class="rg-input rg-upper" maxlength="20" required>
+          <div class="rg-help">Letters, digits, - and / only (3 to 20 characters).</div>
+          <div class="rg-err" id="err_unique_id"></div>
+        </div>
+        <div class="rg-field">
+          <label for="passport_no">Passport Number<span class="rg-req">*</span></label>
+          <input type="text" id="passport_no" name="passport_no" class="rg-input rg-upper" maxlength="10" required>
+          <div class="rg-help">Letters and digits only (6 to 10 characters). Do not enter a local ID here.</div>
+          <div class="rg-err" id="err_passport_no"></div>
+        </div>
+        <div class="rg-field">
+          <label for="fileInput">Passport Image (JPG, JPEG or PNG, max 1 MB)<span class="rg-req">*</span></label>
+          <input type="file" id="fileInput" name="passport" class="rg-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required style="height:auto;">
+          <div class="rg-err" id="err_passport"></div>
+        </div>
+      </fieldset>
+
+      <!-- 4. Parent / guardian -->
+      <fieldset class="rg-section">
+        <legend><span class="rg-step">4</span>Parent / guardian details</legend>
+        <div class="rg-field">
+          <label for="parentdetail">Details given for<span class="rg-req">*</span></label>
+          <select id="parentdetail" name="parent_type" class="rg-input" required>
+            <option value="">Select</option>
+            <option value="1">Father</option>
+            <option value="2">Mother</option>
+            <option value="3">Father and Mother</option>
+            <option value="4">Guardian</option>
+          </select>
+          <div class="rg-err" id="err_parent_type"></div>
+        </div>
+        <?php
+        $people = array(
+          'father'   => array('father',  "Father's"),
+          'mother'   => array('mother',  "Mother's"),
+          'guardian' => array('gurdian', "Guardian's"),
+        );
+        foreach ($people as $sec => $p) { ?>
+        <div id="<?php echo $sec; ?>_section" class="rg-hidden">
+          <?php foreach (array('fname' => 'First Name', 'mname' => 'Middle Name', 'lname' => 'Last Name') as $k => $lbl) {
+            $n = $p[0] . '_' . $k; ?>
+          <div class="rg-field">
+            <label for="<?php echo $n; ?>"><?php echo $e($p[1] . ' ' . $lbl); ?><?php if ($k !== 'mname') { ?><span class="rg-req">*</span><?php } ?></label>
+            <input type="text" id="<?php echo $n; ?>" name="<?php echo $n; ?>" class="rg-input rg-upper" maxlength="15"
+                   data-rule="name" data-label="<?php echo $e($p[1] . ' ' . $lbl); ?>" <?php echo $k !== 'mname' ? 'data-need="1"' : ''; ?>>
+            <div class="rg-err" id="err_<?php echo $n; ?>"></div>
+          </div>
+          <?php } ?>
+        </div>
+        <?php } ?>
+      </fieldset>
+
+      <!-- 5. Login password -->
+      <fieldset class="rg-section">
+        <legend><span class="rg-step">5</span>Create your login password</legend>
+        <div class="rg-field">
+          <label for="password">Password<span class="rg-req">*</span></label>
+          <input type="password" id="password" name="password" class="rg-input" maxlength="40" autocomplete="new-password" required aria-describedby="pwRules err_password">
+          <ul class="rg-pwlist" id="pwRules" aria-live="polite">
+            <li data-r="len">At least 8 characters</li>
+            <li data-r="low">One small letter</li>
+            <li data-r="cap">One capital letter</li>
+            <li data-r="num">One number</li>
+            <li data-r="spe">One special character: ! @ # $ % ^ &amp; * ( ) _</li>
+          </ul>
+          <div class="rg-err" id="err_password"></div>
+        </div>
+        <div class="rg-field">
+          <label for="cpassword">Confirm Password<span class="rg-req">*</span></label>
+          <input type="password" id="cpassword" name="cpassword" class="rg-input" maxlength="40" autocomplete="new-password" required>
+          <div class="rg-err" id="err_cpassword"></div>
+        </div>
+      </fieldset>
+
+      <!-- 6. Verification -->
+      <fieldset class="rg-section">
+        <legend><span class="rg-step">6</span>Verification</legend>
+        <div class="rg-field">
+          <label for="userCaptcha">Type the text shown in the image<span class="rg-req">*</span></label>
+          <div class="rg-captcha">
+            <img id="captchid" src="<?php echo $e($captcha['image_src']); ?>" alt="Captcha image: type the letters shown">
+            <button type="button" class="rg-linkbtn" id="refreshImg" aria-label="Show a new captcha image"><i class="fa fa-refresh" aria-hidden="true"></i> New image</button>
+            <input type="text" id="userCaptcha" name="userCaptcha" class="rg-input" maxlength="5" autocomplete="off" required>
+          </div>
+          <div class="rg-help">Letters are case-sensitive.</div>
+          <div class="rg-err" id="err_userCaptcha"></div>
+        </div>
+        <div class="rg-field">
+          <label class="rg-check" for="guidelines_ack">
+            <input type="checkbox" id="guidelines_ack" name="guidelines_ack" value="1" required>
+            <span>I have read the <a href="<?php echo base_url(); ?>assets/site/docs/Policy_Guidelines.pdf" target="_blank" rel="noopener noreferrer">Scholarship Guidelines</a> and confirm that the information I give is correct.<span class="rg-req">*</span></span>
+          </label>
+          <div class="rg-err" id="err_guidelines_ack"></div>
+        </div>
+      </fieldset>
+
+      <div class="rg-actions">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button type="button" class="rg-btn rg-btn--ghost" id="rgSaveDraft"><i class="fa fa-floppy-o" aria-hidden="true"></i> Save draft</button>
+          <button type="button" class="rg-btn rg-btn--ghost rg-hidden" id="rgDiscardDraft">Discard draft</button>
+        </div>
+        <button type="submit" class="rg-btn rg-btn--primary" id="rgSubmit">Submit registration</button>
+        <div class="rg-draftmsg" id="rgDraftMsg" aria-live="polite">Drafts are kept only in this browser and are not sent to ICCR. Passwords, captcha and passport image are never saved.</div>
+      </div>
+    </form>
+  </div>
+</div>
 </section>
 
-<div id="myModal" class="modal fade">
-  <div class="modal-dialog">
-    <div class="modal-content" style="width: 1030px; max-width: 95vw;
-    margin-left: -190px;">
-      <div class="modal-header">
-        <h5 class="modal-title">
-          <h5 class="text-center" style="color:#dd0e0e;font-size:23px;font-weight:bold;">Please Read Guidelines Before Registration</h5>
-        </h5>
-        <button type="button" class="close" data-dismiss="modal">&times;</button>
-      </div>
-      <div class="modal-body">
-        <span class="text-center" style="color:red;font-size:18px;font-weight:bold;padding:13px 0;display: block;text-decoration: underline;">Applicant must note that the information to be provided by him/her on the A2A Portal should be correct and match with the supporting documents to be uploaded in the course of application and verified by the Indian Mission and the University/Institution at the time of award of scholarship/admission at the time of joining.</br>  
-If any information found to be incorrect in any manner whatsoever, at any stage of the scholarship, application will be REJECTED immediately without any intimation.</br>  
-Falsification of data or multiple applications will lead to automatic REJECTION of application at any stage of the scholarship process.</span>
-
-      </div>
-    </div>
-  </div>
-</div>
-
-<button type="button" class="btn btn-primary" data-toggle="modal" id="modalButton" data-target="#otpModal" style="display: none;">
-  Launch demo modal
-</button>
-<div id="otpModal" class="modal fade">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title">
-          <h5 class="text-center" style="color:#dd0e0e;font-size:23px;font-weight:bold;">Verify the OTP sent on Email Id</h5>
-        </h5>
-        <button type="button" class="close" data-dismiss="modal">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="row">
-          <div class="row">
-            <div class="col-lg-12">
-              <div class="col-lg-10">
-                <input type="text" class="form-control" name="sentOtp" id="sentOtp" value="" style="display: none;">
-                <input type="number" class="form-control" name="otp" id="inputOtp" required>    
-                <p style="color: red;" id="errorid"></p>		
-                <p style="color: green;" id="succesid"></p>
- 		
-           </div>
-			      <!--<div class="col-lg-2">
-              <button type="button" class="btn btn-primary" id="otpSubmitButton">Submit</button>
-              </div>-->
-            </div>
-          </div>
-        </div>
-
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Bangladesh Info Modal -->
+<!-- Bangladesh notice (unchanged behaviour) -->
 <div class="modal fade" id="bangladeshModal" tabindex="-1" role="dialog" aria-labelledby="bangladeshModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered" role="document">
-    <div class="modal-content">
-      
-      <div class="modal-header">
-        <h5 class="modal-title" id="bangladeshModalLabel">Important Notice</h5>
-        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-          <span aria-hidden="true">&times;</span>
-        </button>
-      </div>
-      
-      <div class="modal-body">
-        Applicants from Bangladesh are requested to kindly first register at 
-        <strong>Suborno Jayanti Portal</strong> 
-        (<a href="https://sjsdhaka.gov.in" target="_blank">https://sjsdhaka.gov.in</a>) 
-        and thereafter on A2A Portal for the ICCR Scholarship.
-      </div>
-      
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-        <a href="https://sjsdhaka.gov.in" target="_blank" class="btn btn-primary">
-          Go to Portal
-        </a>
-      </div>
-      
-    </div>
-  </div>
+  <div class="modal-dialog" role="document"><div class="modal-content">
+    <div class="modal-header"><button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      <h4 class="modal-title" id="bangladeshModalLabel">Important notice</h4></div>
+    <div class="modal-body">Applicants from Bangladesh are requested to first register at the <strong>Suborno Jayanti Portal</strong>
+      (<a href="https://sjsdhaka.gov.in" target="_blank" rel="noopener">https://sjsdhaka.gov.in</a>) and thereafter on the A2A Portal for the ICCR Scholarship.</div>
+    <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Close</button></div>
+  </div></div>
 </div>
-<script type="text/javascript" src="<?php echo site_url(); ?>assets/site/main/js/intlTelInput.min.js"></script>
-<!--  <script type="text/javascript" src="<?php echo site_url(); ?>assets/site/main/js/bootstrapPasswordStrengthMeter.js"></script>
-<script src="<?php echo site_url(); ?>assets/site/main/js/zxcvbn.js"></script>-->
-<script type="text/javascript">
-  $("#mobile_no").intlTelInput({
-    allowDropdown: false,
-    // autoHideDialCode: false,
-    // autoPlaceholder: "off",
-    // dropdownContainer: "body",
-    // excludeCountries: ["us"],
-    // formatOnDisplay: false,
-    // geoIpLookup: function(callback) {
-    //   $.get("http://ipinfo.io", function() {}, "jsonp").always(function(resp) {
-    //     var countryCode = (resp && resp.country) ? resp.country : "";
-    //     callback(countryCode);
-    //   });
-    // },
-    // initialCountry: "auto",
-    // nationalMode: false,
-    // onlyCountries: ['us', 'gb', 'ch', 'ca', 'do'],
-    // placeholderNumberType: "MOBILE",
-    // preferredCountries: ['cn', 'jp'],
-    separateDialCode: true,
-    utilsScript: baseURL + "assets/site/main/js/utils.js"
-  });
-  /* $(document).ready(function(){
-      $('#password').bootstrapPasswordStrengthMeter({
-       minPasswordLength: 4,
-	  level0ClassName: 'progress-bar-danger',
-	  level0Description: 'Weak',
-	  level1ClassName: 'progress-bar-danger',
-	  level1Description: 'Not great',
-	  level2ClassName: 'progress-bar-warning',
-	  level2Description: 'Better',
-	  level3ClassName: 'progress-bar-success',
-	  level3Description: 'Strong',
-	  level4ClassName: 'progress-bar-success',
-	  level4Description: 'Very strong',
-	  parentContainerClass: '.form-group'
-      });
-    });*/
-</script>
+
+<script src="<?php echo base_url(); ?>assets/site/main/js/sha.js"></script>
 <script>
-$(document).ready(function () {
-    $('#country').on('change', function () {
-        if ($(this).val() == '10') {   // Bangladesh
-            $('#bangladeshModal').modal('show');
-        }
-    });
-});
-</script>
-  <script>
-$(document).ready(function () {
+(function ($) {
+  'use strict';
+  var LIMITS    = <?php echo json_encode($ageLimits); ?>;
+  var REF_ISO   = <?php echo json_encode($ageRefDate); ?>;
+  var REF_TXT   = <?php echo json_encode($refLabel); ?>;
+  var OLD       = <?php echo json_encode(is_array($regOld) ? $regOld : null, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+  var SERVER_OK = <?php echo $msgType === 'success' ? 'true' : 'false'; ?>;
+  var DRAFT_KEY = 'a2a_regtest_draft_v1';
+  var NEVER_SAVE = ['password', 'cpassword', 'userCaptcha', 'passport', 'guidelines_ack', 'reg_return'];
+  var LOCK_MSG  = 'Fill the Apply For in the form first';
 
-    $('#student_title').on('change', function () {
-        var title = $(this).val();
+  var $form = $('#rgForm'), $ct = $('#apply_course_type'), $dobShow = $('#dob_display');
+  var refParts = REF_ISO.split('-');
+  var REF = new Date(+refParts[0], +refParts[1] - 1, +refParts[2]);
 
-        if (title == '1') {          // Mr
-            $('#gender').val('1').trigger('change');  // M
-        } 
-        else if (title == '2') {     // Ms
-            $('#gender').val('2').trigger('change');  // F
-        } 
-        else {
-            $('#gender').val('').trigger('change');   // Reset
-        }
-    });
-
-});
-</script>
-<script>
-$(document).ready(function () {
-
-    function toggleParentSections(value) {
-
-        // Hide all sections first
-        $('#father_section').hide();
-        $('#mother_section').hide();
-        $('#guardian_section').hide();
-
-        // Remove required from all inputs first
-        $('#father_section input').prop('required', false);
-        $('#mother_section input').prop('required', false);
-        $('#guardian_section input').prop('required', false);
-
-        // First + last name of every shown section are required; middle names optional
-        var need = function (sec) {
-            $(sec + ' input').each(function () {
-                $(this).prop('required', !/_mname$/.test(this.id || ''));
-            });
-        };
-        if (value == '1') { $('#father_section').show(); need('#father_section'); }
-        else if (value == '2') { $('#mother_section').show(); need('#mother_section'); }
-        else if (value == '3') { $('#father_section').show(); $('#mother_section').show(); need('#father_section'); need('#mother_section'); }
-        else if (value == '4') { $('#guardian_section').show(); need('#guardian_section'); }
-    }
-    // On Change
-    $('#parentdetail').on('change', function () {
-        toggleParentSections($(this).val());
-    });
-
-    // On Page Load (Edit Mode)
-    toggleParentSections($('#parentdetail').val());
-
-});
-</script>
-<?php $regOld = $this->session->flashdata('reg_old'); if (is_array($regOld)) { ?>
-<script>
-// Refill the form after a server-side validation error (no password/captcha/file)
-$(document).ready(function () {
-  var old = <?php echo json_encode($regOld, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
-  $.each(old, function (k, v) {
-    if (v === '' || v === null) return;
-    var $f = $('[name="' + k + '"]');
-    if (!$f.length) return;
-    if ($f.is(':radio')) { $f.filter('[value="' + v + '"]').prop('checked', true); }
-    else { $f.val(v).trigger('change'); }
-  });
-});
-</script>
-<?php } ?>
-<script type="text/javascript" src="<?php echo base_url(); ?>assets/site/main/js/sha.js"></script>
-<script type="text/javascript">
-
-
-  function validate_registration() {
-    // Double-submit guard (test 1083)
-    if (window.__a2aSubmitting) { return false; }
-    // DOB must be chosen and copied into the hidden fields
-    var dobVal = $('#dob').val();
-    if (!dobVal) { alert('Please select your Date of Birth.'); return false; }
-    var parts = dobVal.split('-');
-    $('#applicant_year').val(parts[0]); $('#applicant_month').val(parts[1]); $('#applicant_date').val(parts[2]);
-    // Passport image: type and size (server checks again)
-    var pf = document.getElementById('fileInput');
-    if (pf && pf.files && pf.files[0]) {
-      var f = pf.files[0];
-      if (!/\.(jpe?g|png)$/i.test(f.name)) { alert('Passport image must be a JPG, JPEG or PNG file.'); return false; }
-      if (f.size > 1048576) { alert('Passport image must be 1 MB or smaller.'); return false; }
-    }
-    var pswd = $("#password").val();
-    if (pswd.length < 8) {
-      $('#pswd_info').show();
-      $('#length').removeClass('valid').addClass('invalid');
-      return false;
-    }
-    if (pswd.match(/[a-z]/)) {} else {
-      $('#pswd_info').show();
-      $('#letter').removeClass('valid').addClass('invalid');
-      return false;
-    }
-    //validate capital letter
-    if (pswd.match(/[A-Z]/)) {} else {
-      $('#pswd_info').show();
-      $('#capital').removeClass('valid').addClass('invalid');
-      return false;
-    }
-    //validate number
-    if (pswd.match(/\d/)) {} else {
-      $('#number').removeClass('valid').addClass('invalid');
-      $('#pswd_info').show();
-      return false;
-    }
-    if (pswd.match(/[!@#$%^&*()_]/)) {} else {
-      $('#specChar').removeClass('valid').addClass('invalid');
-      $('#pswd_info').show();
-      return false;
-    }
-
-    $("#cpassword").attr("style", "border:1px solid #cecece");
-    if ($('#password').val() != $("#cpassword").val()) {
-      $("#cpassword").attr("style", "border:1px solid red");
-      $('.cpassmatch').text("Password Does Not Match!");
-      return false;
-    }
-    var secret = $('#password').val();
-    var shaObj = new jsSHA("SHA-1", "TEXT");
-    shaObj.update(secret);
-    var hash = shaObj.getHash("HEX");
-
-    $('#password').val(hash);
-
-    var secret1 = $('#cpassword').val();
-    var shaObj1 = new jsSHA("SHA-1", "TEXT");
-    shaObj1.update(secret1);
-    var hash1 = shaObj1.getHash("HEX");
-
-    $('#cpassword').val(hash1);
-    window.__a2aSubmitting = true;
-    $('#submit').prop('disabled', true).text('Submitting...');
-    return true;
+  /* ---------- small helpers ---------- */
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function dmy(d) { return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear(); }
+  function parseIso(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); if (!m) return null;
+    var d = new Date(+m[1], +m[2] - 1, +m[3]);
+    return (d.getFullYear() === +m[1] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[3]) ? d : null;
+  }
+  function yearsBefore(n) { return new Date(REF.getFullYear() - n, REF.getMonth(), REF.getDate()); }
+  function ageOn(d) {
+    var a = REF.getFullYear() - d.getFullYear();
+    if (REF.getMonth() < d.getMonth() || (REF.getMonth() === d.getMonth() && REF.getDate() < d.getDate())) a--;
+    return a;
+  }
+  function clean(v) { return $.trim(String(v || '').replace(/\s+/g, ' ')); }
+  function setErr(name, msg) {
+    var $box = $('#err_' + name), $in = $form.find('[name="' + name + '"]');
+    if (name === 'dob') $in = $dobShow;
+    $box.text(msg || '');
+    if ($in.is(':radio,:checkbox')) return;
+    $in.toggleClass('is-invalid', !!msg).toggleClass('is-valid', !msg && clean($in.val()) !== '')
+       .attr('aria-invalid', msg ? 'true' : 'false');
   }
 
-  $('#submitButton-OLD').on('click', function() {
+  /* ---------- age band for the chosen programme ---------- */
+  function band() {
+    var ct = $ct.val(); if (!ct || !LIMITS[ct]) return null;
+    var lim = LIMITS[ct], today = new Date(); today.setHours(0, 0, 0, 0);
+    var latest = yearsBefore(lim.min); if (latest > today) latest = today;
+    var earliest = lim.max === null ? yearsBefore(100) : yearsBefore(lim.max);
+    return { min: lim.min, max: lim.max, earliest: earliest, latest: latest };
+  }
 
-    //var email = $('#emailId').val();
-    var email = 'umakant.dwivedi@velocis.co.in';
-    var student_f = $('#student_fname').val();
-	if(student_f = '' && student_f == null)
-	{ 
-         alert('Please enter student Name');
-		return false;
-	}
-	else if(email == '' || email == null)
-	{ 
-         alert('Please enter emailId');
-		return false;
-	}
-	
-var filter = /^([\w-]+(?:\.[\w-]+)*)@((?:[\w-]+\.)*\w[\w-]{0,66})\.([a-z]{2,6}(?:\.[a-z]{2})?)$/i;
-if (filter.test(email)) {
-  // Yay! valid
-  $.ajax({
-      type: "POST",
-      cache: false,
-      url: '<?php echo site_url(); ?>user/sendOTP',
-      data: {
-        'email': email
-      },
-      beforeSend: function() {
-        $("#loader").show();
-      },
-      success: function(result) {
-		  
-		//console.log(result);
-		var resp = JSON.parse(result);
-		if (resp.status == 'success')
-		{
-			$("#loader").hide();
-			$('#modalButton').click();
-			alert(resp.message);
-		}
-		else if(resp.status == 'error')
-		{
-			$("#loader").hide();
-			alert(resp.message);
-		}
-        // $('#sentOtp').val(result);
-        // $('#modalButton').click();
-        // $("#loader").hide();
-      },
-      error: function(result, success) {
-        //$(".zip-error").slideDown(300);
-      }
-    });
- // return true;
-}
-else
-  {
-	alert('Please input a valid email address!');  
-	  return false;}
-
-   
-  });
-
-  $('#otpSubmitButton-OLD').on('click', function() {
-
-    // var sentOtp = $('#sentOtp').val();
-	var email = $('#emailId').val();
-    var inputOtp = $('#inputOtp').val();
-
-    $.ajax({
-      type: "POST",
-      cache: false,
-      url: '<?php echo site_url(); ?>user/validateOTP',
-      data: {
-        // 'sentOtp': sentOtp,
-        'inputOtp': inputOtp,
-		'email': email,
-
-      },
-	  
-      beforeSend: function() {
-        $("#loader").show();
-      },
-      success: function(result) {
-		
-		var resp = JSON.parse(result);
-		//console.log(resp);
-		if(resp.status == 'error')
-		{
-			//alert('1');
-			
-			$("#loader").hide();
-			$('#inputOtp').val('');
-			document.getElementById("errorid").innerHTML = resp.message;
-		$("#errorid").fadeOut(2000);
-		//	alert(resp.message);
-			return false;
-		}
-		else if(resp.status == 'success')
-		{
-			
-			$("#loader").hide();
-			$('#submit').click();
-			$('#modalButton').hide();
-			$("#errorid").hide();
-			document.getElementById("succesid").innerHTML = resp.message;
-			$("#succesid").fadeOut(2000);
-			
-			//alert(resp.message);
-			return true;
-		}
-      },
-      error: function(result, success) {
-        //$(".zip-error").slideDown(300);
-      }
-    });
-  });
-
-  $(document).ready(function() {
-    $("#myModal").modal('show');
-  });
-
-
-  $('#refreshImg').click(function() {
-        refreshCapt();
-    })
-
-
-    function refreshCapt() {
-        $.ajax({
-            url: baseURL + 'home/refreshCaptcha',
-            dataType: "html",
-            success: function(data) {
-                $('#captchid').attr('src', data);
-            }
-        });
+  /* ---------- Date of Birth ---------- */
+  function setDob(d) {
+    if (!d) {
+      $('#dob,#applicant_date,#applicant_month,#applicant_year').val('');
+      $dobShow.val(''); $('#dobAge').hide().text('');
+      return;
     }
+    $('#dob').val(iso(d));
+    $('#applicant_year').val(d.getFullYear());
+    $('#applicant_month').val(pad(d.getMonth() + 1));
+    $('#applicant_date').val(pad(d.getDate()));
+    $dobShow.val(dmy(d));
+    var b = band();
+    $('#dobAge').text('Age as on ' + REF_TXT + ': ' + ageOn(d) + ' years' +
+      (b ? '  (allowed: ' + b.min + (b.max === null ? '+' : ' to ' + b.max) + ' years)' : '')).show();
+  }
+  function lockDob(locked) {
+    $dobShow.prop('disabled', locked)
+      .attr('placeholder', locked ? LOCK_MSG : 'Click to choose your date of birth');
+    $('#dobWrap').attr('title', locked ? LOCK_MSG : 'Click to open the calendar');
+  }
+  function applyBand() {
+    var b = band();
+    if ($dobShow.hasClass('hasDatepicker')) $dobShow.datepicker('destroy');
+    if (!b) { lockDob(true); return; }
+    lockDob(false);
+    $dobShow.datepicker({
+      dateFormat: 'dd/mm/yy', changeMonth: true, changeYear: true, showOn: 'focus',
+      minDate: b.earliest, maxDate: b.latest, defaultDate: b.latest,
+      yearRange: b.earliest.getFullYear() + ':' + b.latest.getFullYear(),
+      onSelect: function () { setDob($dobShow.datepicker('getDate')); checkField('dob'); }
+    });
+  }
+  // Never allow typing / pasting into the date box - the calendar is the only way in
+  $dobShow.on('keydown', function (ev) {
+    if (ev.key === 'Tab' || ev.key === 'Escape') return;
+    if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'ArrowDown') { ev.preventDefault(); $dobShow.datepicker('show'); return; }
+    ev.preventDefault();
+  }).on('paste drop cut', function (ev) { ev.preventDefault(); })
+    .on('click', function () { if (!this.disabled) $dobShow.datepicker('show'); });
+  $('#dobWrap').on('click', function () {
+    if ($dobShow.prop('disabled')) { setErr('apply_course_type', LOCK_MSG + '.'); $ct.focus(); }
+  });
 
+  // Apply For changed -> DOB is reset (the old date may be outside the new band)
+  $ct.on('change', function () {
+    var had = $('#dob').val() !== '';
+    setDob(null);
+    applyBand();
+    setErr('dob', '');
+    if (had) $('#err_dob').text('Date of Birth was cleared because Apply For changed. Please select it again.');
+  });
+
+  /* ---------- rules (same as user/register on the server) ---------- */
+  var NAME_RE = /^[A-Za-z]+( [A-Za-z]+)*$/;
+  function nameRule(v, label, required) {
+    if (v === '') return required ? label + ' is required.' : '';
+    if (v.length > 15) return label + ' can be at most 15 characters.';
+    if (!NAME_RE.test(v)) return label + ' may contain only English letters and spaces.';
+    return '';
+  }
+  function pwState(p) {
+    return { len: p.length >= 8, low: /[a-z]/.test(p), cap: /[A-Z]/.test(p), num: /\d/.test(p), spe: /[!@#$%^&*()_]/.test(p) };
+  }
+  var RULES = {
+    student_title: function (v) { return /^[12]$/.test(v) ? '' : 'Title is required.'; },
+    gender: function (v) {
+      if (!/^[12]$/.test(v)) return 'Gender is required.';
+      var t = $('#student_title').val();
+      return (t && t !== v) ? 'Title and Gender do not match (Mr = Male, Ms = Female).' : '';
+    },
+    country: function (v) { return v ? '' : 'Nationality is required.'; },
+    apply_course_type: function (v) { return (v && LIMITS[v]) ? '' : 'Apply For is required.'; },
+    dob: function () {
+      if (!$ct.val()) return LOCK_MSG + '.';
+      var d = parseIso($('#dob').val()); if (!d) return 'Date of Birth is required.';
+      var b = band();
+      if (d > b.latest) return 'Applicant must be at least ' + b.min + ' years old as on ' + REF_TXT + '.';
+      if (b.max !== null && d < b.earliest) return 'For the selected programme the maximum age is ' + b.max + ' years as on ' + REF_TXT + '.';
+      return '';
+    },
+    isindian: function () { return $form.find('[name="isindian"]:checked').length ? '' : 'Please choose Yes or No.'; },
+    mobile_no: function (v) {
+      if (v === '') return 'Mobile Number is required.';
+      return /^\+?[0-9]{6,15}$/.test(v) ? '' : 'Use digits only with an optional leading +, 6 to 15 digits.';
+    },
+    emailId: function (v) {
+      if (v === '') return 'Email address is required.';
+      return (v.length <= 40 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) ? '' : 'Please enter a valid email address (max 40 characters).';
+    },
+    unique_id: function (v) {
+      if (v === '') return 'Citizenship/Local/Domestic Number is required.';
+      return /^[A-Za-z0-9\/-]{3,20}$/.test(v) ? '' : 'Only letters, digits, - and /, 3 to 20 characters.';
+    },
+    passport_no: function (v) {
+      if (v === '') return 'Passport No. is required.';
+      return /^[A-Za-z0-9]{6,10}$/.test(v) ? '' : 'Only letters and digits, 6 to 10 characters.';
+    },
+    passport: function () {
+      var f = document.getElementById('fileInput').files[0];
+      if (!f) return 'Passport image is required.';
+      if (!/\.(jpe?g|png)$/i.test(f.name)) return 'Passport image must be a JPG, JPEG or PNG file.';
+      if (f.size > 1048576) return 'Passport image must be 1 MB or smaller.';
+      return '';
+    },
+    parent_type: function (v) { return /^[1-4]$/.test(v) ? '' : 'Please choose whose details you are giving.'; },
+    password: function (v) {
+      if (v === '') return 'Password is required.';
+      var s = pwState(v);
+      return (s.len && s.low && s.cap && s.num && s.spe) ? '' : 'Password does not meet all the rules below.';
+    },
+    cpassword: function (v) {
+      if (v === '') return 'Confirm Password is required.';
+      return v === $('#password').val() ? '' : 'Password and Confirm Password do not match.';
+    },
+    userCaptcha: function (v) { return v === '' ? 'Please enter the captcha text.' : (v.length === 5 ? '' : 'The captcha has 5 characters.'); },
+    guidelines_ack: function () { return $('#guidelines_ack').is(':checked') ? '' : 'Please confirm that you have read the Scholarship Guidelines.'; }
+  };
+
+  function checkField(name) {
+    var $in = $form.find('[name="' + name + '"]');
+    var msg;
+    if ($in.data('rule') === 'name') {
+      if ($in.closest('.rg-hidden').length) { setErr(name, ''); return ''; }
+      msg = nameRule(clean($in.val()), $in.data('label'), !!$in.data('need') || $in.prop('required'));
+    } else if (RULES[name]) {
+      msg = RULES[name]($in.is(':radio,:checkbox,:file') ? '' : clean($in.val()));
+    } else { return ''; }
+    setErr(name, msg);
+    return msg;
+  }
+  function allFieldNames() {
+    var names = [];
+    $form.find('[name]').each(function () {
+      var n = this.name;
+      if (names.indexOf(n) === -1 && this.type !== 'hidden') names.push(n);
+    });
+    names.splice(names.indexOf('apply_course_type') + 1, 0, 'dob');
+    return names;
+  }
+
+  // Live checks: after leaving a field, and while correcting a field already marked wrong
+  $form.on('blur change', 'input,select', function () {
+    if (this.id === 'dob_display' || !this.name || this.type === 'file') return;
+    checkField(this.name);
+  });
+  $form.on('input', 'input', function () {
+    if (this.name && $(this).hasClass('is-invalid')) checkField(this.name);
+  });
+  $('#fileInput').on('change', function () {
+    var msg = checkField('passport');
+    if (msg && this.files[0]) { this.value = ''; setErr('passport', msg); } // only the wrong file is removed
+  });
+
+  // Title sets Gender
+  $('#student_title').on('change', function () {
+    $('#gender').val(this.value === '1' ? '1' : this.value === '2' ? '2' : '');
+    if ($('#gender').val() || $('#err_gender').text()) checkField('gender');
+  });
+  // Bangladesh notice
+  $('#country').on('change', function () { if (this.value === '10') $('#bangladeshModal').modal('show'); });
+
+  // Parent sections
+  function toggleParents(v) {
+    $('#father_section').toggleClass('rg-hidden', !(v === '1' || v === '3'));
+    $('#mother_section').toggleClass('rg-hidden', !(v === '2' || v === '3'));
+    $('#guardian_section').toggleClass('rg-hidden', v !== '4');
+    $form.find('.rg-hidden [data-rule="name"]').each(function () { setErr(this.name, ''); });
+  }
+  $('#parentdetail').on('change', function () { toggleParents(this.value); });
+
+  // Password rule list
+  $('#password').on('focus input', function () {
+    var s = pwState(this.value);
+    $('#pwRules').show().find('li').each(function () { $(this).toggleClass('ok', !!s[$(this).data('r')]); });
+    if ($('#cpassword').val()) checkField('cpassword');
+  });
+
+  // Captcha refresh
+  $('#refreshImg').on('click', function () {
+    $.ajax({ url: baseURL + 'home/refreshCaptcha', dataType: 'html', cache: false })
+      .done(function (src) { $('#captchid').attr('src', src); $('#userCaptcha').val('').focus(); });
+  });
+
+  /* ---------- fill values (server error refill, or draft) ---------- */
+  function fill(data) {
+    if (!data) return;
+    // Apply For first (without the reset), then the DOB that belongs to it
+    if (data.apply_course_type && LIMITS[data.apply_course_type]) { $ct.val(String(data.apply_course_type)); }
+    applyBand();
+    $.each(data, function (k, v) {
+      if (v === null || v === '' || k === 'apply_course_type' || k === 'dob' || NEVER_SAVE.indexOf(k) !== -1) return;
+      var $f = $form.find('[name="' + k + '"]'); if (!$f.length) return;
+      if ($f.is(':radio')) $f.filter('[value="' + v + '"]').prop('checked', true);
+      else if ($f.is('select')) { if ($f.find('option[value="' + v + '"]').length) $f.val(String(v)); }
+      else if (!$f.is(':file') && $f.attr('type') !== 'hidden') $f.val(v);
+    });
+    toggleParents($('#parentdetail').val());
+    // "Vice versa": a saved DOB outside the band of the saved programme resets the programme too
+    var d = parseIso(data.dob);
+    if (d && $ct.val()) {
+      var b = band();
+      if (d > b.latest || (b.max !== null && d < b.earliest)) {
+        $ct.val(''); applyBand(); setDob(null);
+        $('#err_apply_course_type').text('Apply For and Date of Birth did not match, so both were cleared. Please choose them again.');
+      } else { setDob(d); $dobShow.datepicker('setDate', d); }
+    }
+  }
+
+  /* ---------- drafts: this browser only ---------- */
+  function store() { try { return window.localStorage; } catch (e) { return null; } }
+  function collect() {
+    var out = {};
+    $form.find('[name]').each(function () {
+      var n = this.name;
+      if (NEVER_SAVE.indexOf(n) !== -1 || this.type === 'file') return;
+      if (this.type === 'hidden' && n !== 'dob') return;
+      if (this.type === 'radio') { if (this.checked) out[n] = this.value; return; }
+      out[n] = $(this).val();
+    });
+    return out;
+  }
+  function showDraftButtons() {
+    var s = store(), has = false;
+    try { has = !!(s && s.getItem(DRAFT_KEY)); } catch (e) {}
+    $('#rgDiscardDraft').toggleClass('rg-hidden', !has);
+  }
+  function saveDraft(quiet) {
+    var s = store();
+    if (!s) { $('#rgDraftMsg').text('Drafts cannot be saved in this browser (private mode or storage blocked).'); return; }
+    try {
+      s.setItem(DRAFT_KEY, JSON.stringify({ savedAt: new Date().toISOString(), data: collect() }));
+      if (!quiet) {
+        var t = new Date();
+        $('#rgDraftMsg').text('Draft saved in this browser at ' + pad(t.getHours()) + ':' + pad(t.getMinutes()) +
+          '. Nothing is sent to ICCR until you press Submit. Passwords, captcha and passport image are not saved.');
+      }
+    } catch (e) { $('#rgDraftMsg').text('Draft could not be saved: browser storage is full or blocked.'); }
+    showDraftButtons();
+  }
+  $('#rgSaveDraft').on('click', function () { saveDraft(false); });
+  $('#rgDiscardDraft').on('click', function () {
+    var s = store(); try { if (s) s.removeItem(DRAFT_KEY); } catch (e) {}
+    $('#rgDraftBanner').addClass('rg-hidden');
+    $('#rgDraftMsg').text('Draft discarded. The answers on screen are not changed.');
+    showDraftButtons();
+  });
+
+  /* ---------- submit: everything must pass before anything is sent ---------- */
+  var submitting = false;
+  $form.on('submit', function (ev) {
+    if (submitting) { ev.preventDefault(); return; }
+    var errs = [];
+    $.each(allFieldNames(), function (_, n) {
+      var m = checkField(n);
+      if (m) errs.push({ name: n, msg: m });
+    });
+    if (errs.length) {
+      ev.preventDefault();
+      var html = '<strong>Please correct ' + errs.length + (errs.length === 1 ? ' item' : ' items') + ':</strong><ul>';
+      $.each(errs, function (_, x) { html += '<li><a href="#" data-go="' + x.name + '">' + $('<i>').text(x.msg).html() + '</a></li>'; });
+      $('#rgSummary').html(html + '</ul>').removeClass('rg-hidden');
+      $('#rgSummary')[0].scrollIntoView({ block: 'start' });
+      $('#rgSummary').focus();
+      return; // nothing is cleared - the applicant only fixes the marked fields
+    }
+    $('#rgSummary').addClass('rg-hidden').empty();
+    saveDraft(true); // keeps the answers in case the server rejects something (e.g. duplicate email)
+    // Send only SHA-1 hashes of the passwords (as the live form does)
+    var h1 = new jsSHA('SHA-1', 'TEXT'); h1.update($('#password').val());
+    var h2 = new jsSHA('SHA-1', 'TEXT'); h2.update($('#cpassword').val());
+    $('#password').val(h1.getHash('HEX')); $('#cpassword').val(h2.getHash('HEX'));
+    submitting = true;
+    $('#rgSubmit').prop('disabled', true).text('Submitting...');
+  });
+  $('#rgSummary').on('click', 'a[data-go]', function (ev) {
+    ev.preventDefault();
+    var n = $(this).data('go');
+    var $t = n === 'dob' ? $dobShow : $form.find('[name="' + n + '"]').first();
+    if ($t.is(':disabled')) $t = $ct;
+    $t[0].scrollIntoView({ block: 'center' }); $t.focus();
+  });
+
+  /* ---------- start ---------- */
+  $(function () {
+    applyBand();
+    toggleParents($('#parentdetail').val());
+    var s = store();
+    if (SERVER_OK) {
+      try { if (s) s.removeItem(DRAFT_KEY); } catch (e) {}     // registered: the draft is no longer needed
+    } else if (OLD) {
+      fill(OLD);                                               // server said no: keep what was typed
+      var $b = $('#rgServerErr'); if ($b.length) { $b[0].scrollIntoView({ block: 'start' }); $b.focus(); }
+    } else if (s) {
+      var raw = null; try { raw = s.getItem(DRAFT_KEY); } catch (e) {}
+      if (raw) {
+        try {
+          var d = JSON.parse(raw); fill(d.data);
+          $('#rgDraftBanner').html('Your saved draft from <strong>' + $('<i>').text(new Date(d.savedAt).toLocaleString()).html() +
+            '</strong> has been filled in. Please enter the password, captcha and passport image, then submit.').removeClass('rg-hidden');
+        } catch (e) {}
+      }
+    }
+    showDraftButtons();
+  });
+})(jQuery);
 </script>

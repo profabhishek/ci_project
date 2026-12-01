@@ -41,6 +41,17 @@ class Regtest_a2a7k extends Home
             'shadow_offset_y' => 1
         ));
         $this->session->set_userdata('captcha_code', $data['captcha']);
+
+        // Age rules come from the same helper the server uses, so the
+        // calendar limits and the server check can never disagree.
+        $this->load->helper('a2a_eligibility');
+        $limits = array();
+        foreach (a2a_course_types() as $ct) {
+            list($min, $max) = a2a_age_limits($ct);
+            $limits[$ct] = array('min' => $min, 'max' => $max);
+        }
+        $data['age_limits'] = $limits;
+        $data['age_ref_date'] = A2A_AGE_REFERENCE_DATE;
         $this->load->view('site/header');
         $this->load->view('site/register_test', $data);
         $this->load->view('site/footer');

@@ -627,6 +627,11 @@ class User extends CI_Controller {
     // Registration - every rule the browser checks is checked again here,
     // because anything in the browser can be bypassed (Nov 2026 test cases).
     $actual_link = site_url() . 'home/register';
+    // The unlisted test copy of the form (Regtest_a2a7k) posts here too; send
+    // its users back to it. Whitelisted value only - never a free URL.
+    if ($this->input->post('reg_return') === 'regtest_a2a7k') {
+        $actual_link = site_url() . 'regtest_a2a7k';
+    }
     $year = date("Y");
     $this->load->helper('a2a_eligibility');
 
