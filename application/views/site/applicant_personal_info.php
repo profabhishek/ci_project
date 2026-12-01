@@ -1870,7 +1870,7 @@ $passport_file = !empty($registerData[0]['passport_file']) ? $registerData[0]['p
             University/Institute website to know the course content/curriculum & eligibility criteria for the courses of
             their choice. Those seeking admission to Ayurveda, Yoga, Unani, Siddha and Homoeopathy course must opt for 
             <b>AYUSH</b> in the University choice.</span>
-            <span>Please select University in order of preference.</span>
+            <span>Please select <strong>all 5</strong> universities in order of preference (1 = first choice).</span>
          </div>
       </div>
  <?php// print_r($applicaitonStepOne[0]);die;?>     
@@ -2651,4 +2651,4 @@ var csrfHash = '<?= $this->security->get_csrf_hash(); ?>';
   );
 ?>
 <script>window.A2A_APPFORM = <?php echo json_encode($apfCfg, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;</script>
-<script src="<?php echo base_url(); ?>assets/site/main/js/a2a-appform.js?v=20261201e"></script>
+<script src="<?php echo base_url(); ?>assets/site/main/js/a2a-appform.js?v=20261201k"></script>

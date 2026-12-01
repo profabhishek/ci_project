@@ -541,7 +541,7 @@ if($this->session->flashdata('message_type') == "error")
 	</div>
 	</div>
 </section>
-<script src="<?php echo base_url();?>assets/site/main/js/custom.js" ></script>
+<script src="<?php echo base_url();?>assets/site/main/js/custom.js?v=20261201" ></script>
 <script type='text/javascript'>
 	function openApplicantPersonalDetailsForm(appid){
 	// AJAX request

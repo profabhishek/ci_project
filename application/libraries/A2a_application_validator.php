@@ -216,8 +216,9 @@ class A2a_application_validator
             $e[] = 'You can choose at most five university preferences.';
             $clean = array_slice($clean, 0, 5);
         }
-        if (count($clean) === 0) {
-            $e[] = 'Please choose at least one university preference.';
+        if (count($clean) < 5) {
+            // Dec 2026: all five preferences are mandatory
+            $e[] = 'Please choose all 5 university preferences (you have chosen ' . count($clean) . ').';
         }
         $seen = array();
         foreach ($clean as $i => $p) {

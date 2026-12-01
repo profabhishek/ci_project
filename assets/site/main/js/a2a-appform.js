@@ -111,6 +111,9 @@
   };
 
   /* ---------------- helpers ---------------- */
+  // The dashboard loads jQuery more than once, so handlers can belong to another
+  // copy of jQuery than ours; a real DOM event reaches all of them.
+  function fire(el, type) { el.dispatchEvent(new Event(type, { bubbles: true })); }
   function visible(el) { return !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length)); }
   function fieldsNamed(n) { return [].slice.call(form.querySelectorAll('[name="' + n + '"]')); }
   // The form repeats some fields in blocks shown for different countries; use the one on screen
@@ -183,9 +186,11 @@
       show(unis[i] || noms[i], msg);
       if (msg) { out.push({ el: unis[i] || noms[i], msg: msg }); }
     }
-    if (noms.length && filled === 0) {
-      show(noms[0], 'Please choose at least one university preference.');
-      out.push({ el: noms[0], msg: 'Please choose at least one university preference.' });
+    if (noms.length && filled < 5) {
+      var m5 = 'Please choose all 5 university preferences (' + filled + ' of 5 chosen).';
+      var at = unis[Math.min(filled, unis.length - 1)] || noms[0];
+      show(at, m5);
+      out.push({ el: at, msg: m5 });
     }
     if (filled > 5) { out.push({ el: noms[5], msg: 'You can choose at most five university preferences.' }); }
     return out;
@@ -362,7 +367,8 @@
         }
         if (String($(el).val()) === String(d.data[n])) { return; }
         if (el.tagName === 'SELECT' && !$(el).find('option[value="' + String(d.data[n]).replace(/"/g, '\\"') + '"]').length) { return; }
-        $(el).val(d.data[n]).trigger('change');
+        $(el).val(d.data[n]);
+        fire(el, 'change');
         changed++;
       });
       if (changed) {
@@ -380,18 +386,32 @@
   // Siddha and Homeopathy"), it is already selected and can never "change", so the
   // preference rows stayed hidden. Show them whenever a stream is selected.
   (function () {
-    var ct = document.getElementById('course_type');
-    var box = document.getElementById('courseContainer');
-    if (!ct || !box) { return; }
+    // Look the elements up every time: choosing a Level of Course can redraw the
+    // stream list, which replaces the <select> itself.
     var ensure = function () {
+      var ct = form.querySelector('#course_type'), box = form.querySelector('#courseContainer');
       // only when the box itself is switched off - never re-load saved preferences
-      if (ct.value && box.style.display === 'none') { $(ct).trigger('change'); }
+      if (ct && box && ct.value && box.style.display === 'none') { fire(ct, 'change'); }
+      // All five preferences are required: show five rows once the list is on screen
+      if (box && box.style.display !== 'none') {
+        var rows = box.querySelectorAll('.courseRow'), guard = 0;
+        while (rows.length && rows.length < 5 && guard++ < 5) {
+          var add = rows[rows.length - 1].querySelector('.addRow');
+          if (!add) { break; }
+          add.click();
+          rows = box.querySelectorAll('.courseRow');
+        }
+        [].forEach.call(box.querySelectorAll('.removeRow'), function (b) { b.style.display = 'none'; });
+      }
     };
-    ensure();
-    if (window.MutationObserver) {
-      new MutationObserver(function () { setTimeout(ensure, 50); }).observe(ct, { childList: true });
-    }
-    $(form).on('change', '#programme', function () { setTimeout(ensure, 800); });
+    // custom.js binds its handler in a jQuery ready callback (run a moment later),
+    // the page can load custom.js more than once, and the stream list is refilled
+    // by AJAX - so check twice a second while this form is on screen.
+    var timer = setInterval(function () {
+      if (!document.body.contains(form)) { clearInterval(timer); return; }
+      ensure();
+    }, 500);
+    form.a2aEnsureCourses = ensure; // for support checks in the browser console
   })();
 
   // Status line under the buttons
