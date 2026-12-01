@@ -9,7 +9,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  * Change A2A_AGE_REFERENCE_DATE each cycle - nothing else needs editing.
  */
 if (!defined('A2A_AGE_REFERENCE_DATE')) {
-    define('A2A_AGE_REFERENCE_DATE', '2026-07-01');
+    define('A2A_AGE_REFERENCE_DATE', '2027-07-01'); // A2A cut-off date (changed Dec 2026)
 }
 
 /**
@@ -146,6 +146,18 @@ function a2a_parse_any_date($day, $month, $year)
 }
 
 /** Split a stored DD/MM/YYYY date into array(d, m, y) or FALSE. */
+function a2a_ref_parts()
+{
+    // array(year, month, day) of the cut-off date, for page scripts and labels
+    return array_map('intval', explode('-', A2A_AGE_REFERENCE_DATE));
+}
+
+/** Cut-off date as "01 July 2027" for messages on the pages. */
+function a2a_ref_label()
+{
+    return date('d F Y', strtotime(A2A_AGE_REFERENCE_DATE));
+}
+
 function a2a_split_dmy($s)
 {
     if (!is_string($s) || !preg_match('#^\s*(\d{1,2})/(\d{1,2})/(\d{4})\s*$#', $s, $m)) {

@@ -451,13 +451,14 @@
                         $newDate = $birthDateObj->format('Y-m-d'); // 2002-03-25
 
                         // Age as on the ICCR reference date (01 Jul of the admission year), not today
-                        $today = new DateTime('2026-07-01');
+                        $this->load->helper('a2a_eligibility');
+                        $today = new DateTime(A2A_AGE_REFERENCE_DATE);
                         $age = $birthDateObj->diff($today)->y;
                     }
                 }
                 ?>
                 <input type="text"
-                   title="Age as on 01 July 2026"
+                   title="Age as on <?php $this->load->helper('a2a_eligibility'); echo a2a_ref_label(); ?>"
                    readonly
                    class="form-control"
                    id="age"
@@ -2583,16 +2584,17 @@ var csrfHash = '<?= $this->security->get_csrf_hash(); ?>';
 <script src="<?php echo base_url(); ?>assets/site/main/js/iccr-searchable-select.js?v=20260925b"></script>
 
 <script>
-// Passport must be valid for at least 2 years as on 01 Jul 2026 (expiry >= 01 Jul 2028)
+// Passport must be valid for at least 2 years after the cut-off date (helpers/a2a_eligibility_helper.php)
+<?php $this->load->helper('a2a_eligibility'); list($pRy, $pRm, $pRd) = a2a_ref_parts(); ?>
 (function () {
   function check() {
     var d = document.getElementById('passport_expiry_date'), m = document.getElementById('passport_expiry_month'), y = document.getElementById('passport_expiry_year');
     if (!d || !m || !y || !d.value || !m.value || !y.value) return true;
     var exp = new Date(parseInt(y.value, 10), parseInt(m.value, 10) - 1, parseInt(d.value, 10));
-    var ok = exp >= new Date(2028, 6, 1);
+    var ok = exp >= new Date(<?php echo ($pRy + 2) . ', ' . ($pRm - 1) . ', ' . $pRd; ?>);
     var note = document.getElementById('passport_expiry_note');
     if (!note) { note = document.createElement('p'); note.id = 'passport_expiry_note'; note.style.color = 'red'; y.parentNode.appendChild(note); }
-    note.textContent = ok ? '' : 'Passport must be valid for at least 2 years as on 01 July 2026 (expiry on or after 01 July 2028).';
+    note.textContent = ok ? '' : 'Passport must be valid for at least 2 years as on <?php echo a2a_ref_label(); ?> (expiry on or after <?php echo date('d F Y', strtotime(A2A_AGE_REFERENCE_DATE . ' +2 years')); ?>).';
     return ok;
   }
   document.addEventListener('change', function (e) {

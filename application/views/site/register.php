@@ -230,7 +230,8 @@
               <label for="dob">Date of Birth (MM/DD/YYYY) <span class="text-red">*</span></label>
 
               <!-- Single date input -->
-              <input type="date" class="form-control" id="dob" name="dob" min="1900-01-01" max="2008-07-01" title="Note: If the date of birth is found to be different from the DOB in the passport column at any stage, your application/scholarship will be cancelled." required>
+              <?php $this->load->helper('a2a_eligibility'); list($a2aRy, $a2aRm, $a2aRd) = a2a_ref_parts(); $a2aRefLabel = a2a_ref_label(); ?>
+              <input type="date" class="form-control" id="dob" name="dob" min="1900-01-01" max="<?php echo sprintf('%04d-%02d-%02d', $a2aRy - 18, $a2aRm, $a2aRd); ?>" title="Note: If the date of birth is found to be different from the DOB in the passport column at any stage, your application/scholarship will be cancelled." required>
 
               <!-- Hidden fields for existing backend -->
               <input type="hidden" id="applicant_date" name="applicant_date">
@@ -255,8 +256,8 @@ document.getElementById('dob').addEventListener('change', function () {
 
     const dob = new Date(year, month - 1, day);
 
-    // Fixed reference date ? 1 July 2026
-    const referenceDate = new Date(2026, 6, 1); // Month is 0-based (6 = July)
+    // Reference (cut-off) date from helpers/a2a_eligibility_helper.php
+    const referenceDate = new Date(<?php echo $a2aRy . ', ' . ($a2aRm - 1) . ', ' . $a2aRd; ?>); // Month is 0-based
 
     let age = referenceDate.getFullYear() - dob.getFullYear();
     const monthDiff = referenceDate.getMonth() - dob.getMonth();
@@ -272,10 +273,10 @@ document.getElementById('dob').addEventListener('change', function () {
     var maxAge = (ctSel && ctSel.value in A2A_MAX_AGE) ? A2A_MAX_AGE[ctSel.value] : 40;
 
     if (age < 18) {
-        alert('Applicant must be at least 18 years old as on 01 July 2026.');
+        alert('Applicant must be at least 18 years old as on <?php echo $a2aRefLabel; ?>.');
         document.getElementById('dob').value = ''; // clear DOB instead of reload
     } else if (maxAge !== null && (age > maxAge || (age === maxAge && (monthDiff !== 0 || referenceDate.getDate() !== dob.getDate())))) {
-        alert('For the selected programme the maximum age is ' + maxAge + ' years as on 01 July 2026.');
+        alert('For the selected programme the maximum age is ' + maxAge + ' years as on <?php echo $a2aRefLabel; ?>.');
         document.getElementById('dob').value = '';
     }
 });
@@ -418,7 +419,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <label for="apply_course_type">Apply For<span class="text-red">*</span></label>
             <div class="form-group">
 
-              <select class="form-control select2" name="apply_course_type" id="apply_course_type" title="Select the program/level you are applying for-> UG(18-35), PG(18-35), PhD(18-40), Diploma/Certificate in Languages/Performing Arts (18+, no ICCR upper limit). Age as on 01 July 2026." style="width: 100%;" required="true">
+              <select class="form-control select2" name="apply_course_type" id="apply_course_type" title="Select the program/level you are applying for-> UG(18-35), PG(18-35), PhD(18-40), Diploma/Certificate in Languages/Performing Arts (18+, no ICCR upper limit). Age as on <?php echo $a2aRefLabel; ?>." style="width: 100%;" required="true">
                 <option value="">Select</option>
                 <option value="1">UG(Ayush Scholarship)</option>
                 <option value="2">PG(Ayush Scholarship)</option>

@@ -19,7 +19,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  */
 $e = function ($s) { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); };
 $ageLimits  = isset($age_limits) ? $age_limits : array();
-$ageRefDate = isset($age_ref_date) ? $age_ref_date : '2026-07-01';
+$ageRefDate = isset($age_ref_date) ? $age_ref_date : A2A_AGE_REFERENCE_DATE;
 $refLabel   = date('d M Y', strtotime($ageRefDate));
 $regOld     = $this->session->flashdata('reg_old');
 $msgType    = $this->session->flashdata('message_type');
