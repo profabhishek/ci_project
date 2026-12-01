@@ -198,6 +198,49 @@
    text-transform: capitalize;
    } */
 </style>
+<style>
+  /* ===== Dec 2026: navy and white, single-column (vertical) Application Form ===== */
+  #form-process-personal-info { --apf-navy:#0f2d5c; --apf-navy-d:#0a1f44; --apf-navy-50:#f2f6fc; --apf-line:#d3dceb; --apf-err:#b42318;
+    background:#fff; border:1px solid var(--apf-line); border-radius:14px; box-shadow:0 10px 30px -14px rgba(10,31,68,.25);
+    padding:20px 24px 8px; max-width:820px; margin:0 auto 30px; float:none; color:#0f1b2d; }
+  #form-process-personal-info .box-body, #form-process-personal-info .formmainrow { width:100%; float:none; padding:0; }
+  /* every block on its own line */
+  #form-process-personal-info .formrow { display:block; width:100%; float:none; clear:both; margin:0 0 6px; padding:0; }
+  #form-process-personal-info .formrow::after { content:""; display:table; clear:both; }
+  #form-process-personal-info .formrow > [class*="col-"],
+  #form-process-personal-info .formmainrow > [class*="col-"],
+  #form-process-personal-info .box-body > [class*="col-"]:not(.prfl) { width:100% !important; float:none !important; padding-left:0 !important; padding-right:0 !important; margin-bottom:12px; }
+  /* day / month / year pickers stay side by side */
+  #form-process-personal-info .formrow > [class*="col-"] [class*="col-sm-4"] { width:33.333% !important; float:left !important; padding-right:6px !important; padding-left:0 !important; }
+  #form-process-personal-info label { display:block; font-weight:600; font-size:14px; color:var(--apf-navy-d); margin:4px 0 6px; }
+  #form-process-personal-info .form-control { height:auto; min-height:42px; padding:9px 12px; font-size:15px; border:1px solid #b9c6da; border-radius:8px; box-shadow:none; }
+  #form-process-personal-info textarea.form-control { min-height:90px; }
+  #form-process-personal-info .form-control:focus { border-color:#163b78; box-shadow:0 0 0 3px rgba(22,59,120,.18); outline:0; }
+  #form-process-personal-info .form-control[readonly] { background:#eef2f8; color:#4b5a70; }
+  #form-process-personal-info .form-control.apf-invalid { border-color:var(--apf-err); box-shadow:0 0 0 3px rgba(180,35,24,.12); }
+  #form-process-personal-info .apf-err { color:var(--apf-err); font-size:13px; margin-top:5px; clear:both; }
+  #form-process-personal-info .apf-err:empty { display:none; }
+  #form-process-personal-info .apf-summary { background:#fef3f2; border:1px solid #fecdca; color:var(--apf-err); border-radius:8px; padding:12px 14px; margin:0 0 16px; }
+  #form-process-personal-info .apf-summary ul { margin:6px 0 0 18px; padding:0; }
+  #form-process-personal-info .apf-summary li { display:list-item !important; list-style:disc; float:none; margin:2px 0; }
+  #form-process-personal-info .apf-summary a { color:inherit; text-decoration:underline; }
+  #form-process-personal-info .apf-summary .apf-note { margin-top:6px; font-size:13px; }
+  #form-process-personal-info .apf-restored { background:#fff8e6; border:1px solid #f5d48a; color:#7a4b00; border-radius:8px; padding:10px 14px; margin:0 0 16px; font-size:14px; }
+  #form-process-personal-info .prfl { float:none !important; width:auto !important; text-align:center; margin:0 auto 16px; }
+  #form-process-personal-info .prfl img { max-width:130px; border-radius:8px; border:1px solid var(--apf-line); }
+  #form-process-personal-info .name-sec.pull-right { float:none !important; display:inline-block; width:auto !important; margin:16px 8px 0 0; }
+  #form-process-personal-info .sbmt { background:var(--apf-navy); color:#fff !important; border:0; border-radius:8px; padding:11px 26px; height:auto; font-weight:600; min-width:120px; text-align:center; }
+  #form-process-personal-info .sbmt:hover { background:var(--apf-navy-d); }
+  .apf-saved { max-width:820px; margin:8px auto 24px; font-size:13px; color:#52627a; clear:both; }
+  section.meacontent .form_head { width:100%; max-width:820px; float:none; margin:0 auto 16px; background:linear-gradient(135deg,#0a1f44,#163b78); color:#fff; border-radius:14px; padding:18px 22px; }
+  section.meacontent .form_head h3, section.meacontent .form_head h5 { color:#fff; }
+  section.meacontent .form_head img { filter:brightness(0) invert(1); height:56px; }
+  section.meacontent .form_head { height:auto !important; overflow:visible; }
+  section.meacontent .form_head > span { display:block; color:#7a1a12 !important; background:#fff4f2; border-left:4px solid #b42318; border-radius:6px; padding:10px 12px !important; margin-top:12px; font-weight:600 !important; font-size:13px !important; text-align:left !important; line-height:1.5; }
+  section.meacontent .form_head > span .notext { display:block; color:#0a1f44; margin-top:6px; }
+  section.meacontent .container[style*="padding-top:140px"] { padding-top:0 !important; }
+  @media (max-width:600px) { #form-process-personal-info { padding:14px 14px 6px; border-radius:10px; } }
+</style>
 <section class="meacontent">
    <div class="col-xs-10 form_head">
       <img src="<?php echo site_url(); ?>assets/site/main/images/indian-embelam.png"
@@ -2583,42 +2626,18 @@ var csrfHash = '<?= $this->security->get_csrf_hash(); ?>';
 <link rel="stylesheet" href="<?php echo base_url(); ?>assets/site/main/css/iccr-searchable-select.css?v=20260925b">
 <script src="<?php echo base_url(); ?>assets/site/main/js/iccr-searchable-select.js?v=20260925b"></script>
 
-<script>
-// Passport must be valid for at least 2 years after the cut-off date (helpers/a2a_eligibility_helper.php)
-<?php $this->load->helper('a2a_eligibility'); list($pRy, $pRm, $pRd) = a2a_ref_parts(); ?>
-(function () {
-  function check() {
-    var d = document.getElementById('passport_expiry_date'), m = document.getElementById('passport_expiry_month'), y = document.getElementById('passport_expiry_year');
-    if (!d || !m || !y || !d.value || !m.value || !y.value) return true;
-    var exp = new Date(parseInt(y.value, 10), parseInt(m.value, 10) - 1, parseInt(d.value, 10));
-    var ok = exp >= new Date(<?php echo ($pRy + 2) . ', ' . ($pRm - 1) . ', ' . $pRd; ?>);
-    var note = document.getElementById('passport_expiry_note');
-    if (!note) { note = document.createElement('p'); note.id = 'passport_expiry_note'; note.style.color = 'red'; y.parentNode.appendChild(note); }
-    note.textContent = ok ? '' : 'Passport must be valid for at least 2 years as on <?php echo a2a_ref_label(); ?> (expiry on or after <?php echo date('d F Y', strtotime(A2A_AGE_REFERENCE_DATE . ' +2 years')); ?>).';
-    return ok;
-  }
-  document.addEventListener('change', function (e) {
-    if (e.target && /^passport_expiry_(date|month|year)$/.test(e.target.id)) check();
-  });
-  if (window.jQuery) { jQuery(document).on('change', '#passport_expiry_date,#passport_expiry_month,#passport_expiry_year', check); }
-  // Essay (item 18): 50 to 500 words - the server checks the same limits
-  function essayOk() {
-    var t = document.getElementById('english_test_essay');
-    if (!t) return true;
-    var words = (t.value.replace(/<[^>]*>/g, ' ').match(/[A-Za-z0-9\u00C0-\u024F]+(?:['\u2019-][A-Za-z0-9\u00C0-\u024F]+)*/g) || []).length;
-    var msg = '';
-    if (words < 50) { msg = 'The essay must have at least 50 words (it has ' + words + ').'; }
-    else if (words > 500) { msg = 'The essay must not be more than 500 words (it has ' + words + ').'; }
-    var note = document.getElementById('essay_note');
-    if (!note) { note = document.createElement('p'); note.id = 'essay_note'; note.setAttribute('role', 'alert'); note.style.color = 'red'; t.parentNode.appendChild(note); }
-    note.textContent = msg;
-    t.setAttribute('aria-invalid', msg ? 'true' : 'false');
-    return msg === '';
-  }
-  var f = document.getElementById('form-process-personal-info');
-  if (f) f.addEventListener('submit', function (e) {
-    var ok = check() && essayOk();
-    if (!ok) { e.preventDefault(); e.stopImmediatePropagation(); }
-  }, true);
-})();
-</script>
+<?php
+  // Dec 2026: one script now does the browser-side checks (same rules as the server),
+  // inline error messages and auto-save in this browser - see assets/site/main/js/a2a-appform.js
+  $this->load->helper('a2a_eligibility');
+  $apfUser = $this->session->userdata('user_data');
+  $apfCfg = array(
+    'refDate'  => A2A_AGE_REFERENCE_DATE,
+    'refLabel' => a2a_ref_label(),
+    // Saved application number only (a new applicant gets a fresh random one on every load)
+    'appNo'    => !empty($applicaitonStepOne[0]['application_no']) ? (string) $applicaitonStepOne[0]['application_no'] : 'new',
+    'uid'      => isset($apfUser['userid']) ? (int) $apfUser['userid'] : 0,
+  );
+?>
+<script>window.A2A_APPFORM = <?php echo json_encode($apfCfg, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;</script>
+<script src="<?php echo base_url(); ?>assets/site/main/js/a2a-appform.js?v=20261201"></script>

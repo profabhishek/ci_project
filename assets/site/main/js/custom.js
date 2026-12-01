@@ -5232,11 +5232,14 @@ $("#form-process-personal-info").submit(function (e) {
         },
         success: function (data) {
             if (data.status == true) {
+                if (window.a2aAppformSaved) { window.a2aAppformSaved(); }
                 $('#home').scrollTop();
                 $('.edus_toggle_3').attr('onclick', 'openApplicantEducationDetailsForm()');
                 setTimeout(function () {
                     $('#edus').trigger('click');
                 }, 500);
+            } else if (window.a2aAppformServerError) {
+                window.a2aAppformServerError(data.message);
             } else {
                 alert(data.message || "Something went wrong.");
             }
