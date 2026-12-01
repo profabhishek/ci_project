@@ -178,15 +178,8 @@ $programmes = array(
       <fieldset class="rg-section">
         <legend><span class="rg-step">1</span>Basic details</legend>
 
-        <div class="rg-field">
-          <label for="student_title">Title<span class="rg-req">*</span></label>
-          <select id="student_title" name="student_title" class="rg-input" required>
-            <option value="">Select title</option>
-            <option value="1">Mr</option>
-            <option value="2">Ms</option>
-          </select>
-          <div class="rg-err" id="err_student_title"></div>
-        </div>
+        <!-- Title (Mr/Ms) is not asked: it is set from Gender below and sent with the form -->
+        <input type="hidden" id="student_title" name="student_title" value="">
 
         <div class="rg-field">
           <label for="gender">Gender<span class="rg-req">*</span></label>
@@ -195,7 +188,6 @@ $programmes = array(
             <option value="1">Male</option>
             <option value="2">Female</option>
           </select>
-          <div class="rg-help">Set automatically from Title (Mr = Male, Ms = Female).</div>
           <div class="rg-err" id="err_gender"></div>
         </div>
 
@@ -208,6 +200,15 @@ $programmes = array(
             <?php } ?>
           </select>
           <div class="rg-err" id="err_country"></div>
+        </div>
+
+        <div class="rg-field">
+          <span class="rg-label" id="isindian_label">Currently staying in India<span class="rg-req">*</span></span>
+          <div class="rg-radios" role="radiogroup" aria-labelledby="isindian_label">
+            <label><input type="radio" name="isindian" value="1">Yes</label>
+            <label><input type="radio" name="isindian" value="2" checked>No</label>
+          </div>
+          <div class="rg-err" id="err_isindian"></div>
         </div>
 
         <div class="rg-field">
@@ -240,14 +241,6 @@ $programmes = array(
           <div class="rg-err" id="err_dob"></div>
         </div>
 
-        <div class="rg-field">
-          <span class="rg-label" id="isindian_label">Currently staying in India<span class="rg-req">*</span></span>
-          <div class="rg-radios" role="radiogroup" aria-labelledby="isindian_label">
-            <label><input type="radio" name="isindian" value="1">Yes</label>
-            <label><input type="radio" name="isindian" value="2" checked>No</label>
-          </div>
-          <div class="rg-err" id="err_isindian"></div>
-        </div>
       </fieldset>
 
       <!-- 2. Applicant name -->
@@ -523,12 +516,7 @@ $programmes = array(
     return { len: p.length >= 8, low: /[a-z]/.test(p), cap: /[A-Z]/.test(p), num: /\d/.test(p), spe: /[!@#$%^&*()_]/.test(p) };
   }
   var RULES = {
-    student_title: function (v) { return /^[12]$/.test(v) ? '' : 'Title is required.'; },
-    gender: function (v) {
-      if (!/^[12]$/.test(v)) return 'Gender is required.';
-      var t = $('#student_title').val();
-      return (t && t !== v) ? 'Title and Gender do not match (Mr = Male, Ms = Female).' : '';
-    },
+    gender: function (v) { return /^[12]$/.test(v) ? '' : 'Gender is required.'; },
     country: function (v) { return v ? '' : 'Nationality is required.'; },
     apply_course_type: function (v) { return (v && LIMITS[v]) ? '' : 'Apply For is required.'; },
     dob: function () {
@@ -612,11 +600,12 @@ $programmes = array(
     if (msg && this.files[0]) { this.value = ''; setErr('passport', msg); } // only the wrong file is removed
   });
 
-  // Title sets Gender
-  $('#student_title').on('change', function () {
-    $('#gender').val(this.value === '1' ? '1' : this.value === '2' ? '2' : '');
-    if ($('#gender').val() || $('#err_gender').text()) checkField('gender');
-  });
+  // Gender sets the Title the server stores: Male -> Mr (1), Female -> Ms (2)
+  function syncTitle() {
+    var g = $('#gender').val();
+    $('#student_title').val(g === '1' || g === '2' ? g : '');
+  }
+  $('#gender').on('change', syncTitle);
   // Bangladesh notice
   $('#country').on('change', function () { if (this.value === '10') $('#bangladeshModal').modal('show'); });
 
@@ -656,6 +645,7 @@ $programmes = array(
       else if (!$f.is(':file') && $f.attr('type') !== 'hidden') $f.val(v);
     });
     toggleParents($('#parentdetail').val());
+    syncTitle();
     // "Vice versa": a saved DOB outside the band of the saved programme resets the programme too
     var d = parseIso(data.dob);
     if (d && $ct.val()) {
@@ -725,6 +715,7 @@ $programmes = array(
       return; // nothing is cleared - the applicant only fixes the marked fields
     }
     $('#rgSummary').addClass('rg-hidden').empty();
+    syncTitle();
     saveDraft(true); // keeps the answers in case the server rejects something (e.g. duplicate email)
     // Send only SHA-1 hashes of the passwords (as the live form does)
     var h1 = new jsSHA('SHA-1', 'TEXT'); h1.update($('#password').val());
