@@ -375,6 +375,25 @@
     ready = true;
   })();
 
+  // University preferences (item 22) only appear after "Course Main Stream" fires a
+  // change. When that list has a single option (e.g. only "Ayurveda, Yoga, Unani,
+  // Siddha and Homeopathy"), it is already selected and can never "change", so the
+  // preference rows stayed hidden. Show them whenever a stream is selected.
+  (function () {
+    var ct = document.getElementById('course_type');
+    var box = document.getElementById('courseContainer');
+    if (!ct || !box) { return; }
+    var ensure = function () {
+      // only when the box itself is switched off - never re-load saved preferences
+      if (ct.value && box.style.display === 'none') { $(ct).trigger('change'); }
+    };
+    ensure();
+    if (window.MutationObserver) {
+      new MutationObserver(function () { setTimeout(ensure, 50); }).observe(ct, { childList: true });
+    }
+    $(form).on('change', '#programme', function () { setTimeout(ensure, 800); });
+  })();
+
   // Status line under the buttons
   var bar = document.createElement('div');
   bar.id = 'apfSaved';
