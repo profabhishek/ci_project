@@ -379,10 +379,10 @@ $programmes = array(
       <div class="rg-actions">
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
           <button type="button" class="rg-btn rg-btn--ghost" id="rgSaveDraft"><i class="fa fa-floppy-o" aria-hidden="true"></i> Save draft</button>
-          <button type="button" class="rg-btn rg-btn--ghost rg-hidden" id="rgDiscardDraft">Discard draft</button>
+          <button type="button" class="rg-btn rg-btn--ghost rg-hidden" id="rgDiscardDraft">Clear form</button>
         </div>
         <button type="submit" class="rg-btn rg-btn--primary" id="rgSubmit">Submit registration</button>
-        <div class="rg-draftmsg" id="rgDraftMsg" aria-live="polite">Drafts are kept only in this browser and are not sent to ICCR. Passwords, captcha and passport image are never saved.</div>
+        <div class="rg-draftmsg" id="rgDraftMsg" aria-live="polite">Your answers are saved automatically in this browser as you type, so a refresh does not lose them. Nothing is sent to ICCR until you press Submit. Passwords, captcha and passport image are never saved.</div>
       </div>
     </form>
   </div>
@@ -481,7 +481,7 @@ $programmes = array(
       dateFormat: 'dd/mm/yy', changeMonth: true, changeYear: true, showOn: 'focus',
       minDate: b.earliest, maxDate: b.latest, defaultDate: b.latest,
       yearRange: b.earliest.getFullYear() + ':' + b.latest.getFullYear(),
-      onSelect: function () { setDob($dobShow.datepicker('getDate')); checkField('dob'); }
+      onSelect: function () { setDob($dobShow.datepicker('getDate')); checkField('dob'); autoSave(); }
     });
   }
   // Never allow typing / pasting into the date box - the calendar is the only way in
@@ -689,11 +689,36 @@ $programmes = array(
     showDraftButtons();
   }
   $('#rgSaveDraft').on('click', function () { saveDraft(false); });
+
+  // Auto-save: every keystroke / selection is written to this browser's storage at once,
+  // so a normal or hard refresh (Ctrl+F5) brings the answers back.
+  var autoReady = false; // stays off until the page has restored any earlier answers
+  function autoSave() {
+    if (!autoReady || submitting) return;
+    saveDraft(true);
+    var t = new Date();
+    $('#rgDraftMsg').text('Saved automatically in this browser at ' + pad(t.getHours()) + ':' + pad(t.getMinutes()) + ':' + pad(t.getSeconds()) +
+      '. Nothing is sent to ICCR until you press Submit. Passwords, captcha and passport image are never saved.');
+  }
+  $form.on('input change', 'input,select', function () {
+    if (this.type === 'password' || this.type === 'file' || this.name === 'userCaptcha') return;
+    autoSave();
+  });
+  // Last save when the page is closed or refreshed (covers anything not yet saved)
+  $(window).on('pagehide beforeunload', function () { autoSave(); });
+
   $('#rgDiscardDraft').on('click', function () {
+    if (!window.confirm('Clear all answers on this form and the copy saved in this browser?')) return;
+    autoReady = false;
     var s = store(); try { if (s) s.removeItem(DRAFT_KEY); } catch (e) {}
+    $form[0].reset();
+    $form.find('.is-invalid,.is-valid').removeClass('is-invalid is-valid');
+    $form.find('.rg-err').text('');
+    setDob(null); applyBand(); toggleParents(''); syncTitle();
     $('#rgDraftBanner').addClass('rg-hidden');
-    $('#rgDraftMsg').text('Draft discarded. The answers on screen are not changed.');
+    $('#rgDraftMsg').text('Form cleared.');
     showDraftButtons();
+    autoReady = true;
   });
 
   /* ---------- submit: everything must pass before anything is sent ---------- */
@@ -736,23 +761,26 @@ $programmes = array(
   $(function () {
     applyBand();
     toggleParents($('#parentdetail').val());
-    var s = store();
+    var s = store(), saved = null;
     if (SERVER_OK) {
-      try { if (s) s.removeItem(DRAFT_KEY); } catch (e) {}     // registered: the draft is no longer needed
-    } else if (OLD) {
-      fill(OLD);                                               // server said no: keep what was typed
-      var $b = $('#rgServerErr'); if ($b.length) { $b[0].scrollIntoView({ block: 'start' }); $b.focus(); }
-    } else if (s) {
-      var raw = null; try { raw = s.getItem(DRAFT_KEY); } catch (e) {}
-      if (raw) {
-        try {
-          var d = JSON.parse(raw); fill(d.data);
-          $('#rgDraftBanner').html('Your saved draft from <strong>' + $('<i>').text(new Date(d.savedAt).toLocaleString()).html() +
-            '</strong> has been filled in. Please enter the password, captcha and passport image, then submit.').removeClass('rg-hidden');
-        } catch (e) {}
+      try { if (s) s.removeItem(DRAFT_KEY); } catch (e) {}     // registered: the saved copy is no longer needed
+    } else {
+      // The browser copy is always the newest (it is saved on every keystroke and just before
+      // Submit), so it wins over the server's refill; the server refill is the fallback.
+      try { var raw = s ? s.getItem(DRAFT_KEY) : null; if (raw) saved = JSON.parse(raw); } catch (e) { saved = null; }
+      if (saved && saved.data) {
+        fill(saved.data);
+        if (!OLD) {
+          $('#rgDraftBanner').html('Your answers from <strong>' + $('<i>').text(new Date(saved.savedAt).toLocaleString()).html() +
+            '</strong> have been restored. Please enter the password, captcha and passport image before you submit.').removeClass('rg-hidden');
+        }
+      } else if (OLD) {
+        fill(OLD);
       }
+      var $b = $('#rgServerErr'); if ($b.length) { $b[0].scrollIntoView({ block: 'start' }); $b.focus(); }
     }
     showDraftButtons();
+    autoReady = true;
   });
 })(jQuery);
 </script>
