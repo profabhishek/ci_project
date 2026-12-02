@@ -44,7 +44,7 @@ class Regtest_a2a7k extends Home
 
         // Age rules come from the same helper the server uses, so the
         // calendar limits and the server check can never disagree.
-        $this->load->helper('a2a_eligibility');
+        $this->load->helper('a2a_demo'); // works with older live helpers too
         $limits = array();
         foreach (a2a_course_types() as $ct) {
             list($min, $max) = a2a_age_limits($ct);

@@ -499,14 +499,14 @@
                         $newDate = $birthDateObj->format('Y-m-d'); // 2002-03-25
 
                         // Age as on the ICCR reference date (01 Jul of the admission year), not today
-                        $this->load->helper('a2a_eligibility');
+                        $this->load->helper('a2a_demo');
                         $today = new DateTime(A2A_AGE_REFERENCE_DATE);
                         $age = $birthDateObj->diff($today)->y;
                     }
                 }
                 ?>
                 <input type="text"
-                   title="Age as on <?php $this->load->helper('a2a_eligibility'); echo a2a_ref_label(); ?>"
+                   title="Age as on <?php $this->load->helper('a2a_demo'); echo a2a_ref_label(); ?>"
                    readonly
                    class="form-control"
                    id="age"
@@ -2640,7 +2640,7 @@ var csrfHash = '<?= $this->security->get_csrf_hash(); ?>';
 <?php
   // Dec 2026: one script now does the browser-side checks (same rules as the server),
   // inline error messages and auto-save in this browser - see assets/site/main/js/a2a-appform.js
-  $this->load->helper('a2a_eligibility');
+  $this->load->helper('a2a_demo');
   $apfUser = $this->session->userdata('user_data');
   $apfCfg = array(
     'refDate'  => A2A_AGE_REFERENCE_DATE,

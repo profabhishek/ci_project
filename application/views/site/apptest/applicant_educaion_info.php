@@ -41,10 +41,10 @@
 <?php
 // Dec 2026: rows, required rows and checks come from the validator so the page,
 // the browser checks (assets/site/main/js/a2a-eduform.js) and the server agree.
-$this->load->library('a2a_application_validator');
+$this->load->helper('a2a_demo');
 $eduE = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); };
 $programmeId = !empty($applicaitonStepOne[0]['programme']) ? (int) $applicaitonStepOne[0]['programme'] : 0;
-$eduRows = A2a_application_validator::educationRows($programmeId);
+$eduRows = a2a_demo_education_rows($programmeId);
 $countries = $this->common_model->getCountries();
 $eduCols = array(
     'secondary/high_school' => array('school_leaving_country_x', 'school_leaving_board_name_x', 'school_leaving_university_x', 'school_leaving_subjects_x', 'school_leaving_year_x', 'school_leaving_percentage_x'),
@@ -107,7 +107,7 @@ $eduUser = $this->session->userdata('user_data');
             <label for="edu_year_<?php echo $n; ?>">Year of Passing</label>
             <select id="edu_year_<?php echo $n; ?>" name="year_<?php echo $eduE($key); ?>" class="form-control" data-f="year">
               <option value="">Select year</option>
-              <?php $sv = (string) $val(4); for ($y = $thisYear; $y >= A2a_application_validator::EDU_MIN_YEAR; $y--) { ?>
+              <?php $sv = (string) $val(4); for ($y = $thisYear; $y >= A2A_DEMO_EDU_MIN_YEAR; $y--) { ?>
                 <option value="<?php echo $y; ?>"<?php echo $sv === (string) $y ? ' selected' : ''; ?>><?php echo $y; ?></option>
               <?php } ?>
             </select>
@@ -136,7 +136,7 @@ $eduUser = $this->session->userdata('user_data');
 </section>
 <script>window.A2A_EDUFORM = <?php echo json_encode(array(
   'uid' => isset($eduUser['userid']) ? (int) $eduUser['userid'] : 0,
-  'minYear' => A2a_application_validator::EDU_MIN_YEAR,
+  'minYear' => A2A_DEMO_EDU_MIN_YEAR,
   'maxYear' => $thisYear,
 ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;</script>
 <script src="<?php echo base_url(); ?>assets/site/main/js/a2a-eduform.js?v=20261201a"></script>
