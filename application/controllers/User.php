@@ -59,7 +59,9 @@ class User extends CI_Controller {
 		if (!file_exists('./'.$currentyear.'/applications_doc/'.$country."/".$email)) {
 	    	$status = mkdir('./'.$currentyear.'/applications_doc/'.$country."/".$email, 0777, true);
 		}
-		return array('status'=>$status,'dir'=>'./'.$currentyear.'/applications_doc/'.$country."/".$email);
+		// Dec 2026: an existing folder is fine too (before, a retry stored an empty dir)
+		$dirPath = './'.$currentyear.'/applications_doc/'.$country."/".$email;
+		return array('status'=>($status || is_dir($dirPath)),'dir'=>$dirPath);
 	}
 	private function createsfsdir($email,$cid,$year)
 	{
@@ -633,7 +635,17 @@ class User extends CI_Controller {
         $actual_link = site_url() . 'regtest_a2a7k';
     }
     $year = date("Y");
-    $this->load->helper('a2a_eligibility');
+    $this->load->helper(array('a2a_eligibility', 'a2a_scholarship'));
+    $this->load->model('scholarship_model');
+
+    // Dec 2026: which scholarship form was used (General / Performing Arts &
+    // Languages / AYUSH). The unlisted test form may post without one.
+    $section = strtolower(trim((string) $this->input->post('scholarship_section', TRUE)));
+    $sec = $section !== '' ? $this->scholarship_model->section($section) : null;
+    $isRegtest = ($this->input->post('reg_return') === 'regtest_a2a7k');
+    if ($sec && !$isRegtest) {
+        $actual_link = site_url() . 'home/register/' . $sec['code'];
+    }
 
     $raw = $this->input->post(NULL, TRUE);
     if (!is_array($raw) || empty($raw)) {
@@ -672,6 +684,26 @@ class User extends CI_Controller {
     if (!in_array((int) $g('apply_course_type'), a2a_course_types(), true) || !ctype_digit($g('apply_course_type'))) {
         $errors[] = 'Apply For is required.';
     }
+    // ----- Scholarship section: must exist, be open, and offer this level / nationality -----
+    if (!$sec) {
+        if (!$isRegtest) {
+            $this->session->set_flashdata('message_type', 'error');
+            $this->session->set_flashdata('error', 'Please choose a scholarship before registering.');
+            redirect(site_url() . 'home/register');
+        }
+    } else {
+        if (!$sec['is_open']) {
+            $this->session->set_flashdata('message_type', 'error');
+            $this->session->set_flashdata('error', html_escape($sec['closed_message']));
+            redirect(site_url() . 'home/register');
+        }
+        if (ctype_digit($g('apply_course_type')) && !a2a_section_allows_programme($sec['code'], $g('apply_course_type'))) {
+            $errors[] = 'The selected "Apply For" level is not part of the ' . $sec['title'] . '.';
+        }
+        if (!empty($sec['allowed_countries']) && ctype_digit($g('country')) && !in_array((int) $g('country'), $sec['allowed_countries'], true)) {
+            $errors[] = 'The ' . $sec['title'] . ' is not open to applicants of the selected nationality.';
+        }
+    }
     if (!in_array($g('isindian'), array('1', '2'), true))       { $errors[] = 'Currently Staying In India is required.'; }
     $parent_type = $g('parent_type');
     if (!in_array($parent_type, array('1', '2', '3', '4'), true)) { $errors[] = 'Parent Details is required.'; }
@@ -696,7 +728,7 @@ class User extends CI_Controller {
     // ----- Contact / identity -----
     $mobile = $g('mobile_no');
     if ($mobile === '') { $errors[] = 'Mobile Number is required.'; }
-    elseif (!preg_match('/^\+?[0-9]{6,15}$/', $mobile)) { $errors[] = 'Mobile Number may contain only digits (and a leading +), 6 to 15 digits.'; }
+    elseif (!preg_match('/^\+?[0-9]{6,15}$/', $mobile) || strlen($mobile) > 15) { $errors[] = 'Mobile Number may contain only digits (and a leading +), at most 15 characters in total.'; }
 
     $email = strtolower($g('emailId'));
     if ($email === '') { $errors[] = 'Email address is required.'; }
@@ -805,13 +837,41 @@ class User extends CI_Controller {
             'gurdian_fname' => $g('gurdian_fname'), 'gurdian_mname' => $g('gurdian_mname'), 'gurdian_lname' => $g('gurdian_lname'),
         );
         $clean['username'] = $clean['student_fname'];
-        $responseDir = $this->createdir($clean['emailId'], $clean['country'], $year);
-        $clean['dir'] = $responseDir['status'] ? $responseDir['dir'] : "";
+        $clean['scholarship_section'] = ($sec && $this->scholarship_model->student_column_ready()) ? $sec['code'] : '';
 
-        // ===== PASSPORT FILE UPLOAD (already validated above) =====
+        // Dec 2026: nothing is saved unless EVERYTHING is complete. Order:
+        // 1) applicant folder, 2) passport image stored and re-checked on disk,
+        // 3) both table rows written in one transaction and read back to compare.
+        // Any failure undoes all of it (rows + file) and the form is refilled.
+        $fail = function ($msg) use (&$g, $actual_link) {
+            $keep = array('student_title','gender','country','apply_course_type','isindian','parent_type','dob',
+                'student_fname','student_mname','student_lname','father_fname','father_mname','father_lname',
+                'mother_fname','mother_mname','mother_lname','gurdian_fname','gurdian_mname','gurdian_lname',
+                'mobile_no','emailId','unique_id','passport_no');
+            $old = array();
+            foreach ($keep as $k) { $old[$k] = mb_substr($g($k), 0, 60); }
+            $this->session->set_flashdata('reg_old', $old);
+            $this->session->set_flashdata('message_type', 'error');
+            $this->session->set_flashdata('error', html_escape($msg));
+            redirect($actual_link);
+        };
+
+        // ----- 1) Applicant document folder -----
+        $responseDir = $this->createdir($clean['emailId'], $clean['country'], $year);
+        if (empty($responseDir['status']) || !is_dir($responseDir['dir'])) {
+            log_message('error', 'Register: could not create applicant folder for ' . $clean['emailId']);
+            $fail('We could not prepare storage for your documents. Nothing was saved. Please try again in a few minutes.');
+        }
+        $clean['dir'] = $responseDir['dir'];
+
+        // ----- 2) Passport image: store, then confirm the stored copy is complete -----
         $uploadPath = FCPATH . 'assets/img/register/';
         if (!is_dir($uploadPath)) {
-            mkdir($uploadPath, 0755, true);
+            @mkdir($uploadPath, 0755, true);
+        }
+        if (!is_dir($uploadPath) || !is_writable($uploadPath)) {
+            log_message('error', 'Register: upload folder not writable: ' . $uploadPath);
+            $fail('Passport image could not be saved on the server. Nothing was saved. Please try again later.');
         }
         $config = array(
             'upload_path' => $uploadPath, 'allowed_types' => 'jpg|jpeg|png',
@@ -820,19 +880,84 @@ class User extends CI_Controller {
         $this->load->library('upload');
         $this->upload->initialize($config);
         if (!$this->upload->do_upload('passport')) {
-            $this->session->set_flashdata('message_type', 'error');
-            $this->session->set_flashdata('error', 'Passport image: ' . strip_tags($this->upload->display_errors('', '')));
-            redirect($actual_link);
+            $fail('Passport image: ' . strip_tags($this->upload->display_errors('', '')) . ' Nothing was saved.');
         }
         $uploadData = $this->upload->data();
+        $storedFile = $uploadPath . $uploadData['file_name'];
+        clearstatcache(true, $storedFile);
+        $storedInfo = @getimagesize($storedFile);
+        if (!is_file($storedFile) || filesize($storedFile) !== (int) $pf['size'] || filesize($storedFile) <= 0
+            || $storedInfo === false || !in_array($storedInfo[2], array(IMAGETYPE_JPEG, IMAGETYPE_PNG), true)) {
+            @unlink($storedFile);
+            log_message('error', 'Register: stored passport image incomplete for ' . $clean['emailId']);
+            $fail('Passport image did not upload completely. Nothing was saved. Please select the image again and resubmit.');
+        }
         $clean['passport_file'] = 'assets/img/register/' . $uploadData['file_name'];
 
-        // ===== INSERT DATA =====
-        $id = $this->user_model->insertUser($clean);
-        $clean['uid'] = $id;
-        $this->user_model->insertStudentDetails($clean);
+        // ----- 3) Database: both rows or nothing -----
+        $dbDebug = $this->db->db_debug;
+        $this->db->db_debug = FALSE;           // handle errors here instead of a half-finished error page
+        $this->db->trans_begin();
+        $id = 0; $detailId = 0; $saveError = '';
+        // Re-check duplicates right before writing (two tabs / double click)
+        if ($this->user_model->isDuplicateEmail($email, $year)) {
+            $saveError = 'This email address is already registered for this year.';
+        } elseif ($this->user_model->isDuplicatePassport($passportNo, $year)) {
+            $saveError = 'This passport number is already registered for this year.';
+        } elseif ($this->user_model->isDuplicateUniqueId($uniqueId, $year)) {
+            $saveError = 'This Citizenship/Local/Domestic Number is already registered for this year.';
+        }
+        if ($saveError === '') {
+            $id = (int) $this->user_model->insertUser($clean);
+            if ($id <= 0) { $saveError = 'db'; }
+        }
+        if ($saveError === '') {
+            $clean['uid'] = $id;
+            $detailId = (int) $this->user_model->insertStudentDetails($clean);
+            if ($detailId <= 0) { $saveError = 'db'; }
+        }
+        if ($saveError === '') {
+            // Read both rows back and compare the key values with what was submitted
+            $u = $this->db->select('email_id, passport_file, unique_id, mobile_no, user_country, apply_course_type, dir')
+                          ->from('iccr_users')->where('id', $id)->limit(1)->get();
+            $d = $this->db->select('*')->from('iccr_student_details')->where('uid', $id)->limit(1)->get();
+            $u = $u ? $u->row_array() : null;
+            $d = $d ? $d->row_array() : null;
+            $dobStored = sprintf('%02d/%02d/%04d', (int) $clean['applicant_date'], (int) $clean['applicant_month'], (int) $clean['applicant_year']);
+            if (!$u || !$d
+                || strcasecmp((string) $u['email_id'], $clean['emailId']) !== 0
+                || (string) $u['passport_file'] !== $clean['passport_file']
+                || (string) $u['dir'] !== (string) $clean['dir']
+                || (int) $u['apply_course_type'] !== (int) $clean['apply_course_type']
+                || strtoupper((string) $d['passport_no']) !== $clean['passport_no']
+                || (string) $d['date_of_birth'] !== $dobStored
+                || (string) $d['mobile_number'] !== $clean['mobile_no']
+                || ($clean['scholarship_section'] !== '' && array_key_exists('scholarship_section', $d)
+                    && (string) $d['scholarship_section'] !== $clean['scholarship_section'])) {
+                $saveError = 'db';
+            }
+        }
+        if ($saveError === '' && $this->db->trans_status() !== FALSE) {
+            $this->db->trans_commit();
+        } else {
+            $this->db->trans_rollback();
+            // Also remove anything left behind if a table cannot roll back (MyISAM)
+            if ($id > 0) {
+                $this->db->where('uid', $id)->delete('iccr_student_details');
+                $this->db->where('id', $id)->delete('iccr_users');
+            }
+            @unlink($storedFile);
+            $this->db->db_debug = $dbDebug;
+            if ($saveError === '' || $saveError === 'db') {
+                $dbErr = $this->db->error();
+                log_message('error', 'Register: save failed for ' . $clean['emailId'] . ' - ' . (isset($dbErr['message']) ? $dbErr['message'] : 'read-back mismatch'));
+                $saveError = 'Your registration could not be saved completely, so nothing was saved. Please submit again. If this keeps happening, contact the helpdesk.';
+            }
+            $fail($saveError);
+        }
+        $this->db->db_debug = $dbDebug;
 
-        // ===== EMAIL =====
+        // ===== EMAIL (only after everything is saved) =====
         $this->load->library('email');
         $mcfg = array('protocol' => 'smtp', 'smtp_host' => 'relay.nic.in', 'smtp_port' => '25',
                       'mailtype' => 'html', 'charset' => 'utf-8', 'newline' => "\r\n");
@@ -848,12 +973,21 @@ class User extends CI_Controller {
         @$this->email->send();
 
         $this->session->set_flashdata('message_type', 'success');
-        $this->session->set_flashdata('success', 'Registration Successfully!');
+        $this->session->set_flashdata('success', 'Registration successful! You can now log in with your email address and password.');
+        $this->session->set_flashdata('reg_done', 1);
         redirect($actual_link);
 
-    } catch (Exception $e) {
+    } catch (Throwable $e) {
+        // Undo a half-finished save, if any
+        if (isset($this->db) && $this->db->trans_status() !== NULL) { @$this->db->trans_rollback(); }
+        if (!empty($id)) {
+            $this->db->where('uid', (int) $id)->delete('iccr_student_details');
+            $this->db->where('id', (int) $id)->delete('iccr_users');
+        }
+        if (!empty($storedFile)) { @unlink($storedFile); }
+        log_message('error', 'Register: exception - ' . $e->getMessage());
         $this->session->set_flashdata('message_type', 'error');
-        $this->session->set_flashdata('error', 'Internal Server Error');
+        $this->session->set_flashdata('error', 'Something went wrong while saving. Nothing was saved. Please try again.');
         redirect($actual_link);
     }
 }	public function sfs_register()

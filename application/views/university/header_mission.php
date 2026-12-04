@@ -184,6 +184,9 @@ if(!$this->session->userdata('user_data'))
 								<?php $mc_ud = $this->session->userdata('user_data'); if (!empty($mc_ud['email']) && $mc_ud['email'] === 'a2a_demo_univ@iccr.com') { ?>
 								<li><a href="<?php echo site_url();?>university/myCourses">My Courses</a></li>
 								<?php } ?>
+								<?php if (isset($mc_ud['user_type']) && (int) $mc_ud['user_type'] === 8) { ?>
+								<li><a href="<?php echo site_url();?>university/courseRequests">Add a Course</a></li>
+								<?php } ?>
 
 								<li class="navbar-item aboutus">
 								<a href="javascript:void(0)" class="dropdown-toggle" data-toggle="dropdown">About us<b class="caret"></b></a>

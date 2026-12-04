@@ -18,7 +18,7 @@ $uname = (isset($universityData[0]['name']) && $universityData[0]['name'] !== ''
 <div class="mc-wrap">
 	<h2>My Mapped Courses &amp; Seats</h2>
 	<?php if ($uname) { ?><p class="mc-uni">University: <strong><?php echo html_escape($uname); ?></strong></p><?php } ?>
-	<p class="mc-note">This is a read-only view of the Programmes and Courses your university is mapped to by ICCR, and the seats you have allotted. If anything here is wrong or missing, please contact ICCR &mdash; it cannot be edited here.</p>
+	<p class="mc-note">This is a read-only view of the Programmes and Courses your university is mapped to by ICCR, and the seats you have allotted. If anything here is wrong or missing, please contact ICCR &mdash; it cannot be edited here. To offer a new course, <a href="<?php echo site_url('university/courseRequests'); ?>">send a course request to ICCR</a>.</p>
 
 	<h3>1. Courses mapped to you (set by ICCR)</h3>
 	<table class="mc-table">

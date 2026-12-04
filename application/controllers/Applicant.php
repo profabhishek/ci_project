@@ -3881,140 +3881,61 @@ class Applicant extends CI_Controller
 	
 	public function getNomenclatureByType()
 	{
-		// $response = array('status'=>FALSE,'data'=>array(),'csrfName'=>'','csrfHash'=>'','stateuniversities'=>array(),'centraluniversities'=>array(),'agriculturealuniversities' =>array(),'nit'=>array());	$courses = array();
-
+		// Dec 2026: course names for the student's own level of course and a
+		// course stream allowed for his/her scholarship section, offered by
+		// at least one active university (Scholarship_model::courses_for).
+		$response = array('status' => FALSE, 'data' => array());
 		try {
-			$user_data = $this->session->userdata('user_data');
-			$apply_course_type = $user_data['apply_course_type'];
-
-
-			$id = $this->input->post('programme');
-
-			$ctype = $this->input->post('course_type');
-
-
-			//echo $id;echo $ctype;die;
-
-
-			if ($id == 3 || $id == 4 || $id == 5 || $id == 6 || $id == 7 || $id == 1 ) {
-				
-				if ($id == 3 || $id == 4) {
-					$stateUniversities = $this->common_model->getStateUniversitiesWithMapping($id, $ctype);
-
-					//echo "<pre>";
-					//print_r($stateUniversities);
-					if (count($stateUniversities) > 0) {
-						$response['stateUniversities'] = $stateUniversities;
-					}
-					// $states = $this->common_model->getAllStates();
-					
-					// foreach ($states as $state) {
-					// 	//$univesities = $this->common_model->getUniversitiesByTypeAndStateId($state['id'],2);
-					// 	//echo '<pre>'; print_r($state);die;
-					// 	if (array_key_exists($state['id'], $response['stateuniversities'])) {
-					// 		$response['stateuniversities'][$state['name']] = array();
-					// 	}
-					// 	$response['stateuniversities'][$state['id']] = array('stateid');
-					// }
-					// echo '<pre>'; print_r($response);die;
+			list($programme, $section) = $this->a2aStudentScope();
+			$ctype = (int) $this->input->post('course_type');
+			if ($programme > 0 && $ctype > 0 && (int) $this->input->post('programme') === $programme
+				&& ($section === null || a2a_section_allows_course_type($section, $ctype))) {
+				foreach ($this->scholarship_model->courses_for($programme, $ctype) as $row) {
+					$response['data'][] = array('id' => (int) $row['id'], 'title' => $row['title']);
 				}
-				if ($id == 5 || $id == 6 || $id == 7) {
-				}
+				$response['status'] = count($response['data']) > 0;
 			}
-
-			$courses = $this->common_model->getnomenclatureByType($ctype,$id);
-
-			if (count($courses) > 0) {
-				$response['status'] = TRUE;
-				foreach ($courses as $row) {
-					$response['data'][] = $row;
-				}
-			}
-			$response['csrfName'] = $this->security->get_csrf_token_name();
-			$response['csrfHash'] = $this->security->get_csrf_hash(); 
-    
-			/*$stateUniversities = $this->common_model->getStateUniversitiesWithMapping($id, $ctype);
-
-			//echo "<pre>";
-			//print_r($stateUniversities);
-			if (count($stateUniversities) > 0) {
-				$response['stateUniversities'] = $stateUniversities;
-			}
-			$centralUniversities = $this->common_model->getCentralUniversitiesWithMapping($id, $ctype);
-			//echo "<pre>";print_r($centralUniversities);die; 
-			if (count($centralUniversities) > 0) {
-				$response['centraluniversities'] = $centralUniversities;
-			}
-			$agriCultureUniversities = $this->common_model->getagriCultureUniversitiesWithMapping($id, $ctype, $apply_course_type);
-			//echo "<pre>";print_r($agriCultureUniversities);die;
-			if (count($agriCultureUniversities) > 0) {
-				$response['agriculturealuniversities'] = $agriCultureUniversities;
-			} else {
-				$response['centralUniversities'] = array();
-			}*/
 		} catch (Exception $e) {
-			echo json_encode($response);
+			log_message('error', 'getNomenclatureByType: ' . $e->getMessage());
 		}
-		// echo '<pre>'; print_r($response);die;
-		echo json_encode($response);
+		$response['csrfName'] = $this->security->get_csrf_token_name();
+		$response['csrfHash'] = $this->security->get_csrf_hash();
+		$this->output->set_content_type('application/json')->set_output(json_encode($response));
+	}
+
+	private function a2aStudentScope()
+	{
+		$this->load->model('scholarship_model');
+		$user_data = $this->session->userdata('user_data');
+		$uid = isset($user_data['userid']) ? (int) $user_data['userid'] : 0;
+		$programme = isset($user_data['apply_course_type']) ? (int) $user_data['apply_course_type'] : 0;
+		return array($programme, $uid ? $this->scholarship_model->student_section($uid) : null);
 	}
 	
 	public function getUniversitybynomenclature()
-	{  
-		// $response = array('status'=>FALSE,'data'=>array(),'csrfName'=>'','csrfHash'=>'','stateuniversities'=>array(),'centraluniversities'=>array(),'agriculturealuniversities' =>array(),'nit'=>array());	$courses = array();
-
+	{
+		// Dec 2026: only active universities that offer this course name for
+		// the student's level of course AND the chosen stream.
+		$response = array('status' => FALSE, 'data' => array());
 		try {
-			$user_data = $this->session->userdata('user_data');
-			$apply_course_type = $user_data['apply_course_type'];
-
-
-			$coursetype = $this->input->post('coursetype');
-
-			$nomen = $this->input->post('nomen');
-
-
-			//echo $id;echo $ctype;die;
-
-
-		
-				
-			$courses = $this->common_model->getuniversityBynomen($nomen,$coursetype);
-
-			if (count($courses) > 0) {
-				$response['status'] = TRUE;
-				foreach ($courses as $row) {
-					$response['data'][] = $row;
+			list($programme, $section) = $this->a2aStudentScope();
+			$ctype = (int) $this->input->post('coursetype');
+			$nomen = (int) $this->input->post('nomen');
+			if ($programme > 0 && $ctype > 0 && $nomen > 0
+				&& ($section === null || a2a_section_allows_course_type($section, $ctype))) {
+				foreach ($this->scholarship_model->universities_for($programme, $ctype, $nomen) as $row) {
+					$response['data'][] = array('id' => (int) $row['id'], 'title' => $row['title']);
 				}
+				$response['status'] = count($response['data']) > 0;
 			}
-				$response['csrfName'] = $this->security->get_csrf_token_name();
-			$response['csrfHash'] = $this->security->get_csrf_hash(); 
-			/*$stateUniversities = $this->common_model->getStateUniversitiesWithMapping($id, $ctype);
-
-			//echo "<pre>";
-			//print_r($stateUniversities);
-			if (count($stateUniversities) > 0) {
-				$response['stateUniversities'] = $stateUniversities;
-			}
-			$centralUniversities = $this->common_model->getCentralUniversitiesWithMapping($id, $ctype);
-			//echo "<pre>";print_r($centralUniversities);die; 
-			if (count($centralUniversities) > 0) {
-				$response['centraluniversities'] = $centralUniversities;
-			}
-			$agriCultureUniversities = $this->common_model->getagriCultureUniversitiesWithMapping($id, $ctype, $apply_course_type);
-			//echo "<pre>";print_r($agriCultureUniversities);die;
-			if (count($agriCultureUniversities) > 0) {
-				$response['agriculturealuniversities'] = $agriCultureUniversities;
-			} else {
-				$response['centralUniversities'] = array();
-			}*/
 		} catch (Exception $e) {
-			echo json_encode($response);
+			log_message('error', 'getUniversitybynomenclature: ' . $e->getMessage());
 		}
-		// echo '<pre>'; print_r($response);die;
-		echo json_encode($response);
+		$response['csrfName'] = $this->security->get_csrf_token_name();
+		$response['csrfHash'] = $this->security->get_csrf_hash();
+		$this->output->set_content_type('application/json')->set_output(json_encode($response));
 	}
-	
-	
+
 	public function getCourseByPrgramme()
 	{
 		// $response = array('status'=>FALSE,'data'=>array(),'csrfName'=>'','csrfHash'=>'','stateuniversities'=>array(),'centraluniversities'=>array(),'agriculturealuniversities' =>array(),'nit'=>array());	$courses = array();
@@ -4104,28 +4025,14 @@ class Applicant extends CI_Controller
 
 	public function getCourseType()
 	{
-		$program_type = $_POST['programme'];
-		$user_data = $this->session->userdata('user_data');
-		$student_type = $user_data['student_type'];
-		// print_r($student_type);die();
-		$student_course_type = $user_data['apply_course_type'];
-
-		if ($student_type == 1 && $student_course_type == 4 || $student_type == 1 && $student_course_type == 2 || $student_type == 1 && $student_course_type == 1 || $student_type == 1 && $student_course_type == 11) {
-			$result = $this->common_model->getAllCourseType();
-		} elseif ($student_type == 1 && $student_course_type == 11) {
-			$result = $this->common_model->getAllCourseTypeSfs();
-		} else {
-			$result = $this->common_model->getAllCourseTypeAyush();
-		}
-		//$program_type = $_POST['programme'];
-		//$result = $this->common_model->getAllCourseType();
-
-		//$result = $this->common_model->getAllPhdCourseType($program_type);
-		//echo "<pre>";print_r($result);die;
-		$ctypeHtml = '';
-		$ctypeHtml .= "<option selected value=''>Select Course Type</option>";
-		foreach ($result as $val) {
-			$ctypeHtml .= "<option value='" . $val['id'] . "'>" . $val['course_type'] . "</option>";
+		// Dec 2026: course streams allowed for the student's scholarship
+		// section and actually offered for his/her level of course.
+		list($programme, $section) = $this->a2aStudentScope();
+		$ctypeHtml = "<option selected value=''>Select Course Type</option>";
+		if ($programme > 0) {
+			foreach ($this->scholarship_model->course_types_for($section, $programme) as $val) {
+				$ctypeHtml .= "<option value='" . (int) $val['id'] . "'>" . html_escape($val['course_type']) . "</option>";
+			}
 		}
 		echo $ctypeHtml;
 		exit;

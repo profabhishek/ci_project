@@ -186,6 +186,23 @@ class A2a_application_validator
             $out['course_type'] = (int) $ctype;
         }
 
+        // Dec 2026: the level of course must be the one chosen at registration,
+        // and the stream must belong to the student's scholarship section
+        // (General / Performing Arts & Languages / AYUSH).
+        $this->CI->load->model('scholarship_model');
+        $ud = $this->CI->session->userdata('user_data');
+        $regProg = isset($ud['apply_course_type']) ? (int) $ud['apply_course_type'] : 0;
+        if (isset($out['programme']) && $regProg > 0 && $out['programme'] !== $regProg) {
+            $e[] = 'Level of Course must be the one you registered for.';
+            unset($out['programme']);
+        }
+        $section = $this->CI->scholarship_model->student_section($userId);
+        if (isset($out['course_type']) && $section !== null && !a2a_section_allows_course_type($section, $out['course_type'])) {
+            $rule = a2a_section_rule($section);
+            $e[] = 'The selected Course Main Stream is not part of the ' . $rule['title'] . '.';
+            unset($out['course_type']);
+        }
+
         $saved = $this->CI->common_model->getApplicationStepOne($userId);
         $savedPairs = array();
         if (!empty($saved)) {
@@ -501,6 +518,11 @@ class A2a_application_validator
      */
     protected function mappingExists($universityId, $nomenclatureId, $programme, $courseType)
     {
+        // Dec 2026: same rule as the dropdowns (Scholarship_model) - visible
+        // mapping for this level + stream, active university, active course.
+        if (isset($this->CI->scholarship_model)) {
+            return $this->CI->scholarship_model->offer_exists($universityId, $nomenclatureId, $programme, $courseType);
+        }
         $courseOk = $this->CI->db->select('nomenclature_id')->from('iccr_university_mapping')
             ->where('nomenclature_id', $nomenclatureId)
             ->where('programme_id', $programme)

@@ -1024,4 +1024,245 @@ class Adminpanel extends CI_Controller
         }
         $this->render('report', $data, 'reports');
     }
+
+    /* ==============================================================
+       Scholarship sections (registration forms open / closed)  - Dec 2026
+       ============================================================== */
+
+    private function sm()
+    {
+        $this->load->model('scholarship_model', 'sm');
+        return $this->sm;
+    }
+
+    public function sections()
+    {
+        $sm = $this->sm();
+        $data = array(
+            'sections'  => $sm->sections(),
+            'ready'     => $sm->setup_status(),
+            'countries' => $this->ap->countries(),
+            'pending'   => $sm->pending_request_count(),
+        );
+        $this->render('scholarship_sections', $data, 'sections');
+    }
+
+    public function section_toggle($code)
+    {
+        $this->require_post();
+        $sm = $this->sm();
+        $sec = $sm->section($code);
+        if (!$sec || !$sm->sections_ready()) { show_404(); }
+        $n = $sm->save_section($code, array('is_open' => $sec['is_open'] ? 0 : 1), $this->admin, $this->ap);
+        $this->flash($n === FALSE ? 'error' : 'success', $n === FALSE ? 'Could not change the section.'
+            : $sec['title'] . ($sec['is_open'] ? ' registration is now CLOSED.' : ' registration is now OPEN.'));
+        redirect('adminpanel/sections');
+    }
+
+    public function section_save($code)
+    {
+        $this->require_post();
+        $sm = $this->sm();
+        $sec = $sm->section($code);
+        if (!$sec || !$sm->sections_ready()) { show_404(); }
+        $p = $this->post();
+        $title = $this->plain_text(isset($p['title']) ? $p['title'] : '');
+        $errors = array();
+        if ($title === '' || mb_strlen($title) > 150) { $errors[] = 'Title is required (max 150 characters).'; }
+        $tagline = mb_substr($this->plain_text(isset($p['tagline']) ? $p['tagline'] : ''), 0, 255);
+        $desc = mb_substr($this->plain_text(isset($p['description']) ? $p['description'] : ''), 0, 1000);
+        $closed = mb_substr($this->plain_text(isset($p['closed_message']) ? $p['closed_message'] : ''), 0, 255);
+        $valid = array();
+        foreach ($this->ap->countries() as $c) { $valid[(int) $c['id']] = true; }
+        $ids = array();
+        foreach ((isset($p['allowed_countries']) && is_array($p['allowed_countries'])) ? $p['allowed_countries'] : array() as $cid) {
+            if (ctype_digit((string) $cid) && isset($valid[(int) $cid])) { $ids[(int) $cid] = (int) $cid; }
+        }
+        if ($errors) {
+            $this->flash('error', 'Not saved. ' . implode(' ', $errors));
+            redirect('adminpanel/sections#sec-' . $code);
+        }
+        sort($ids);
+        $n = $sm->save_section($code, array('title' => $title, 'tagline' => $tagline, 'description' => $desc,
+            'closed_message' => $closed, 'allowed_countries' => implode(',', $ids)), $this->admin, $this->ap);
+        $this->flash($n === FALSE ? 'error' : 'success', $n === FALSE ? 'Database error. Nothing changed.' : ($n ? 'Section saved.' : 'No changes to save.'));
+        redirect('adminpanel/sections#sec-' . $code);
+    }
+
+    /* ==============================================================
+       Course master (one clean list of course names)  - Dec 2026
+       ============================================================== */
+
+    public function courses()
+    {
+        $sm = $this->sm();
+        $tab = (string) $this->input->get('tab');
+        if (!in_array($tab, array('all', 'duplicates', 'hidden', 'unused', 'merged'), TRUE)) { $tab = 'all'; }
+        $q = $this->plain_text($this->input->get('q'));
+        $page = $this->page();
+        $data = array('tab' => $tab, 'q' => $q, 'ready' => $sm->setup_status(), 'dup_count' => $sm->duplicate_group_count(),
+                      'pending' => $sm->pending_request_count(), 'groups' => array(), 'rows' => array(), 'pager' => NULL,
+                      'check' => $this->session->flashdata('course_check'));
+        if ($data['ready']['master']) { $sm->rebuild_keys(); }
+        if ($tab === 'duplicates') {
+            $data['groups'] = $sm->duplicate_groups(150);
+        } else {
+            list($rows, $total) = $sm->course_list($q, $tab, self::PER_PAGE, ($page - 1) * self::PER_PAGE);
+            $data['rows'] = $rows;
+            $data['pager'] = $this->pager($total, $page);
+        }
+        $this->render('courses', $data, 'courses');
+    }
+
+    /** Live duplicate check while typing (JSON). */
+    public function course_check()
+    {
+        $sm = $this->sm();
+        $title = a2a_clean_course_title((string) $this->input->get('title'));
+        $out = array('key' => '', 'exact' => array(), 'similar' => array());
+        if (mb_strlen($title) >= 2) {
+            $d = $sm->find_duplicates($title, (int) $this->input->get('exclude'));
+            $out['key'] = $d['key'];
+            foreach (array('exact', 'similar') as $k) {
+                foreach ($d[$k] as $r) { $out[$k][] = array('id' => (int) $r['id'], 'title' => $r['title'], 'score' => isset($r['score']) ? (int) $r['score'] : 100); }
+            }
+        }
+        $this->output->set_content_type('application/json')->set_output(json_encode($out));
+    }
+
+    public function course_add()
+    {
+        $this->require_post();
+        $sm = $this->sm();
+        $p = $this->post();
+        $title = a2a_clean_course_title(isset($p['title']) ? $p['title'] : '');
+        if (mb_strlen($title) < 2) {
+            $this->flash('error', 'Enter the full course name, e.g. "B.Tech Computer Science and Engineering".');
+            redirect('adminpanel/courses');
+        }
+        $d = $sm->find_duplicates($title);
+        if ($d['exact']) {
+            $this->flash('error', '"' . $title . '" already exists as "' . $d['exact'][0]['title'] . '" (ID ' . $d['exact'][0]['id'] . '). Use the existing course instead of adding a copy.');
+            redirect('adminpanel/courses?q=' . rawurlencode($d['exact'][0]['title']));
+        }
+        if ($d['similar'] && empty($p['confirm_similar'])) {
+            $this->session->set_flashdata('course_check', array('title' => $title, 'similar' => $d['similar']));
+            $this->flash('info', 'Similar course names already exist. Check the list below; tick "None of these is the same course" to add it anyway.');
+            redirect('adminpanel/courses');
+        }
+        $id = $sm->add_course($title, 'admin', $this->admin, $this->ap);
+        $this->flash($id ? 'success' : 'error', $id ? 'Course "' . $title . '" added (ID ' . $id . ').' : 'Database error. Nothing added.');
+        redirect('adminpanel/courses?q=' . rawurlencode($title));
+    }
+
+    public function course_edit($id)
+    {
+        $sm = $this->sm();
+        $row = $sm->course($id);
+        if (!$row) { show_404(); }
+        $usage = $this->db->select("COALESCE(NULLIF(TRIM(u.title), ''), u.name) AS uni, p.name AS programme, ct.course_type, m.view", FALSE)
+            ->from('iccr_university_mapping m')->join('iccr_univercities u', 'u.id = m.university_id', 'left')
+            ->join('iccr_programme p', 'p.id = m.programme_id', 'left')->join('iccr_course_type ct', 'ct.id = m.course_type', 'left')
+            ->where('m.nomenclature_id', (int) $id)->order_by('uni', 'ASC')->limit(300)->get()->result_array();
+        $this->render('course_form', array('row' => $row, 'usage' => $usage, 'ready' => $sm->setup_status()), 'courses');
+    }
+
+    public function course_save($id)
+    {
+        $this->require_post();
+        $sm = $this->sm();
+        $row = $sm->course($id);
+        if (!$row) { show_404(); }
+        $p = $this->post();
+        $title = a2a_clean_course_title(isset($p['title']) ? $p['title'] : '');
+        if (mb_strlen($title) < 2) {
+            $this->flash('error', 'Course name is required.');
+            redirect('adminpanel/course_edit/' . (int) $id);
+        }
+        if ($title === $row['title']) {
+            $this->flash('info', 'No changes to save.');
+            redirect('adminpanel/course_edit/' . (int) $id);
+        }
+        $d = $sm->find_duplicates($title, (int) $id);
+        if ($d['exact']) {
+            $this->flash('error', 'Another course already has this name: "' . $d['exact'][0]['title'] . '" (ID ' . $d['exact'][0]['id'] . '). Merge the two instead of renaming.');
+            redirect('adminpanel/course_edit/' . (int) $id);
+        }
+        $sm->rename_course($id, $title, $this->admin, $this->ap);
+        $this->flash('success', 'Course renamed. Existing applications now show the new name too.');
+        redirect('adminpanel/course_edit/' . (int) $id);
+    }
+
+    public function course_status($id)
+    {
+        $this->require_post();
+        $sm = $this->sm();
+        $row = $sm->course($id);
+        if (!$row) { show_404(); }
+        $sm->set_course_status($id, (string) $row['status'] !== '1', $this->admin, $this->ap);
+        $this->flash('success', (string) $row['status'] === '1' ? 'Course hidden: students no longer see it.' : 'Course shown again.');
+        $back = $this->input->post('back');
+        redirect(is_string($back) && preg_match('#^adminpanel/[a-z_/0-9?=&%.-]*$#i', $back) ? $back : 'adminpanel/courses');
+    }
+
+    public function course_merge()
+    {
+        $this->require_post();
+        $sm = $this->sm();
+        $p = $this->post();
+        $keep = isset($p['keep_id']) ? (int) $p['keep_id'] : 0;
+        $dups = isset($p['dup_ids']) && is_array($p['dup_ids']) ? $p['dup_ids'] : array();
+        // free-text list of IDs from the edit page ("12, 45")
+        if (!empty($p['dup_list'])) { $dups = array_merge($dups, preg_split('/[^0-9]+/', (string) $p['dup_list'], -1, PREG_SPLIT_NO_EMPTY)); }
+        list($ok, $msg) = $sm->merge_courses($keep, $dups, $this->admin, $this->ap);
+        $this->flash($ok ? 'success' : 'error', $msg);
+        $back = isset($p['back']) ? (string) $p['back'] : '';
+        redirect(preg_match('#^adminpanel/[a-z_/0-9?=&%.-]*$#i', $back) ? $back : 'adminpanel/courses?tab=duplicates');
+    }
+
+    /* ==============================================================
+       Course requests from universities  - Dec 2026
+       ============================================================== */
+
+    public function course_requests()
+    {
+        $sm = $this->sm();
+        $status = (string) $this->input->get('status');
+        if (!in_array($status, array('', 'pending', 'approved', 'rejected'), TRUE)) { $status = 'pending'; }
+        if ($this->input->get('status') === NULL) { $status = 'pending'; }
+        $page = $this->page();
+        $data = array('status' => $status, 'ready' => $sm->setup_status(), 'rows' => array(), 'pager' => $this->pager(0, 1), 'suggest' => array());
+        if ($data['ready']['requests']) {
+            list($rows, $total) = $sm->request_list($status, self::PER_PAGE, ($page - 1) * self::PER_PAGE);
+            foreach ($rows as $r) {
+                if ($r['status'] === 'pending' && empty($r['nomenclature_id'])) {
+                    $d = $sm->find_duplicates($r['proposed_title']);
+                    $data['suggest'][$r['id']] = array_merge($d['exact'], $d['similar']);
+                }
+            }
+            $data['rows'] = $rows;
+            $data['pager'] = $this->pager($total, $page);
+        }
+        $this->render('course_requests', $data, 'course_requests');
+    }
+
+    public function course_request_decide($id)
+    {
+        $this->require_post();
+        $sm = $this->sm();
+        $p = $this->post();
+        $note = mb_substr($this->plain_text(isset($p['note']) ? $p['note'] : ''), 0, 500);
+        if (isset($p['decision']) && $p['decision'] === 'reject') {
+            if ($note === '') {
+                $this->flash('error', 'Please give a reason so the university knows what to do.');
+                redirect('adminpanel/course_requests');
+            }
+            list($ok, $msg) = $sm->reject_request($id, $note, $this->admin, $this->ap);
+        } else {
+            $use = isset($p['use_course_id']) && ctype_digit((string) $p['use_course_id']) ? (int) $p['use_course_id'] : 0;
+            list($ok, $msg) = $sm->approve_request($id, $use, $note, $this->admin, $this->ap);
+        }
+        $this->flash($ok ? 'success' : 'error', $msg);
+        redirect('adminpanel/course_requests');
+    }
 }

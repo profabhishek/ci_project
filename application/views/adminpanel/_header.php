@@ -1,7 +1,8 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed');
 $titles = array('dashboard' => 'Dashboard', 'announcements' => 'Announcements', 'nav' => 'Header menu', 'students' => 'Students', 'gyansetu' => 'Gyan Setu export', 'reports' => 'Reports',
                 'missions' => 'Missions', 'universities' => 'Universities', 'accounts' => 'Accounts', 'audit' => 'Admin audit log', 'general_audit' => 'General audit log',
-                'trash' => 'Trash', 'logins' => 'Sign-in attempts');
+                'trash' => 'Trash', 'logins' => 'Sign-in attempts',
+                'sections' => 'Scholarship sections', 'courses' => 'Course master', 'course_requests' => 'University course requests');
 $page_title = isset($titles[$active]) ? $titles[$active] : 'Admin';
 $name = isset($admin['fname']) ? $admin['fname'] : 'Admin';
 $menu = array(
@@ -10,6 +11,10 @@ $menu = array(
     array('sec' => 'Website'),
     array('key' => 'announcements', 'url' => 'adminpanel/announcements', 'icon' => 'fa-bullhorn', 'label' => 'Announcements'),
     array('key' => 'nav', 'url' => 'adminpanel/nav', 'icon' => 'fa-sitemap', 'label' => 'Header menu'),
+    array('sec' => 'Admissions'),
+    array('key' => 'sections', 'url' => 'adminpanel/sections', 'icon' => 'fa-toggle-on', 'label' => 'Scholarship sections'),
+    array('key' => 'courses', 'url' => 'adminpanel/courses', 'icon' => 'fa-book', 'label' => 'Course master'),
+    array('key' => 'course_requests', 'url' => 'adminpanel/course_requests', 'icon' => 'fa-inbox', 'label' => 'Course requests'),
     array('sec' => 'Scholarship data'),
     array('key' => 'students', 'url' => 'adminpanel/students', 'icon' => 'fa-users', 'label' => 'Students'),
     array('key' => 'reports', 'url' => 'adminpanel/reports', 'icon' => 'fa-bar-chart', 'label' => 'Reports'),

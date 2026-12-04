@@ -168,7 +168,7 @@ class User_model extends CI_Model {
 				'date_of_birth'=>sprintf('%02d/%02d/%04d', (int)$d['applicant_date'], (int)$d['applicant_month'], (int)$d['applicant_year']),
 				'mobile_number'=>$d['mobile_no'],
                 'currently_in_india'=>$d['isindian'],
-                'created'=>date('Y-m-d h:i:s'),
+                'created'=>date('Y-m-d H:i:s'),
 				'student_type'=>1,
 				'apply_course_type'=>$d['apply_course_type'],
                 'uid' => $d['uid'],
@@ -184,9 +184,11 @@ class User_model extends CI_Model {
             );	
 	
 		
+            // Dec 2026: scholarship form saved in the same insert (no second step that can fail)
+            if (!empty($d['scholarship_section'])) { $string['scholarship_section'] = $d['scholarship_section']; }
             $q = $this->db->insert_string('iccr_student_details',$string);             
-            $this->db->query($q);
-            return $this->db->insert_id();
+            if (!$this->db->query($q)) { return 0; }
+            return (int) $this->db->insert_id();
 	}
 	public function insertUser($d)
     {  
@@ -204,7 +206,7 @@ class User_model extends CI_Model {
 				'user_type'=>1,
                 'status'=>1,
 				'apply_course_type'=>$d['apply_course_type'],
-                'created'=>date('Y-m-d h:i:s'),
+                'created'=>date('Y-m-d H:i:s'),
                 'state'=>0,
 				'student_type'=>1,
                 'user_country'=>$d['country'],
@@ -212,8 +214,8 @@ class User_model extends CI_Model {
                 'dir'=>$d['dir']
             );  
             $q = $this->db->insert_string('iccr_users',$string);   
-            $this->db->query($q);
-            return $this->db->insert_id();
+            if (!$this->db->query($q)) { return 0; }
+            return (int) $this->db->insert_id();
     }	
 	///////////////new otp 3-4-2024////////////3
 	

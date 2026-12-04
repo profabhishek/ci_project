@@ -1793,8 +1793,45 @@ function confirmedStudentAPINew(){
 			$this->load->view('site/cities/'.$filename.'.php');
 			$this->load->view('site/footer');
 		}
-		public function register()
-		{	
+		/**
+		 * Student registration (Dec 2026).
+		 *   home/register            -> choose a scholarship (3 cards)
+		 *   home/register/general    -> General Scholarship Scheme form
+		 *   home/register/arts       -> Performing Arts & Languages form
+		 *   home/register/ayush      -> AYUSH Scholarship Scheme form
+		 * Each form can be opened / closed separately in Admin Panel >
+		 * Scholarship sections.
+		 */
+		public function register($section = null)
+		{
+			$this->load->model('scholarship_model');
+			$this->load->helper(array('a2a_eligibility', 'a2a_scholarship'));
+			$this->output->set_header('Cache-Control: no-store, no-cache, must-revalidate');
+
+			if ($section === null || $section === '') {
+				$data['sections'] = $this->scholarship_model->sections();
+				$data['countryNames'] = array();
+				foreach ($this->common_model->getCountriesByIdNotInCurrent() as $c) {
+					$data['countryNames'][(int) $c['id']] = $c['country_name'];
+				}
+				$this->load->view('site/header');
+				$this->load->view('site/register_choose', $data);
+				$this->load->view('site/footer');
+				return;
+			}
+
+			$sec = $this->scholarship_model->section(strtolower((string) $section));
+			if (!$sec) {
+				redirect('home/register');
+				return;
+			}
+			if (!$sec['is_open']) {
+				$this->session->set_flashdata('message_type', 'error');
+				$this->session->set_flashdata('error', html_escape($sec['closed_message']));
+				redirect('home/register');
+				return;
+			}
+
 			$data['captcha'] = $this->createCaptcha( array(
 		    'min_length' => 5, // 7 characters overflowed the image (last letter cut off)
 		    'max_length' => 5,
@@ -1810,10 +1847,20 @@ function confirmedStudentAPINew(){
 		    'shadow_color' => '#fff',
 		    'shadow_offset_x' => -1,
 		    'shadow_offset_y' => 1
-			));			
-			$this->session->set_userdata('captcha_code',$data['captcha']); 
+			));
+			$this->session->set_userdata('captcha_code',$data['captcha']);
+
+			// Calendar limits per level, from the same rules the server checks
+			$levels = array();
+			foreach ($sec['programmes'] as $pid => $label) {
+				list($minAge, $maxAge) = a2a_age_limits($pid);
+				list($dMin, $dMax) = a2a_dob_bounds($pid);
+				$levels[$pid] = array('label' => $label, 'min_age' => $minAge, 'max_age' => $maxAge, 'dob_min' => $dMin, 'dob_max' => $dMax);
+			}
+			$data['section']   = $sec;
+			$data['levels']    = $levels;
+			$data['countries'] = $this->scholarship_model->countries_for_section($sec['code']);
 			$this->load->view('site/header');
-			 //$this->load->view('site/home',$data);
 			$this->load->view('site/register',$data);
 			$this->load->view('site/footer');
 		}

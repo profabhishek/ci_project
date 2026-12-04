@@ -5462,6 +5462,133 @@ else
 		$this->load->view('university/footer');
 	}
 
+	/* ==============================================================
+	   Course requests (Dec 2026): a university asks ICCR to add a course
+	   it offers. It picks the name from the ICCR course master (so
+	   "B.Tech" and "Bachelor of Technology" never become two courses) or
+	   proposes a new name, which is checked for duplicates first. Nothing
+	   reaches students until ICCR approves it in Admin Panel.
+	   ============================================================== */
+
+	/** University id of the signed-in university login, or 0. */
+	private function a2aUniversityId()
+	{
+		$u = $this->session->userdata('user_data');
+		return (isset($u['user_type']) && (int) $u['user_type'] === 8 && !empty($u['university'])) ? (int) $u['university'] : 0;
+	}
+
+	public function courseRequests()
+	{
+		$uni = $this->a2aUniversityId();
+		if (!$uni) { redirect('university/dashboard'); return; }
+		$this->load->model('scholarship_model', 'sm');
+		$data = array(
+			'ready'       => $this->sm->setup_status(),
+			'programmes'  => $this->sm->programmes_for_requests(),
+			'courseTypes' => $this->sm->active_course_types(),
+			'requests'    => $this->sm->requests_ready() ? $this->sm->requests_for_university($uni) : array(),
+			'universityData' => $this->common_model->getUniversityInfo($uni),
+			'check'       => $this->session->flashdata('cr_check'),
+			'old'         => $this->session->flashdata('cr_old'),
+		);
+		$this->load->view('university/header_mission');
+		$this->load->view('university/course_requests', $data);
+		$this->load->view('university/footer');
+	}
+
+	/** JSON: master course names for a level + stream (searchable dropdown). */
+	public function courseRequestOptions()
+	{
+		$out = array('ok' => false, 'courses' => array());
+		if ($this->a2aUniversityId()) {
+			$this->load->model('scholarship_model', 'sm');
+			$p = (int) $this->input->get('programme');
+			$ct = (int) $this->input->get('course_type');
+			if ($p > 0 && $ct > 0 && $this->sm->course_type_fits_programme($p, $ct)) {
+				foreach ($this->sm->master_courses_for($p, $ct) as $r) {
+					$out['courses'][] = array('id' => (int) $r['id'], 'title' => $r['title'], 'fits' => (int) $r['fits']);
+				}
+				$out['ok'] = true;
+			}
+		}
+		$this->output->set_content_type('application/json')->set_output(json_encode($out));
+	}
+
+	/** JSON: duplicate check for a proposed new name. */
+	public function courseRequestCheck()
+	{
+		$out = array('exact' => array(), 'similar' => array());
+		if ($this->a2aUniversityId()) {
+			$this->load->model('scholarship_model', 'sm');
+			$t = a2a_clean_course_title((string) $this->input->get('title'));
+			if (mb_strlen($t) >= 3) {
+				$d = $this->sm->find_duplicates($t);
+				foreach ($d['exact'] as $r) { $out['exact'][] = array('id' => (int) $r['id'], 'title' => $r['title']); }
+				foreach ($d['similar'] as $r) { $out['similar'][] = array('id' => (int) $r['id'], 'title' => $r['title'], 'score' => (int) $r['score']); }
+			}
+		}
+		$this->output->set_content_type('application/json')->set_output(json_encode($out));
+	}
+
+	public function courseRequestSave()
+	{
+		$uni = $this->a2aUniversityId();
+		if (!$uni || strtoupper($this->input->method()) !== 'POST') { redirect('university/dashboard'); return; }
+		$this->load->model('scholarship_model', 'sm');
+		$back = 'university/courseRequests';
+		if (!$this->sm->requests_ready()) {
+			$this->session->set_flashdata('cr_msg', array('error', 'This feature is not set up yet. Please contact ICCR.'));
+			redirect($back); return;
+		}
+		$prog  = (int) $this->input->post('programme_id');
+		$ctype = (int) $this->input->post('course_type');
+		$mode  = $this->input->post('mode') === 'new' ? 'new' : 'existing';
+		$nomen = (int) $this->input->post('nomenclature_id');
+		$title = a2a_clean_course_title((string) $this->input->post('proposed_title', TRUE));
+		$this->session->set_flashdata('cr_old', array('programme_id' => $prog, 'course_type' => $ctype, 'mode' => $mode,
+			'nomenclature_id' => $nomen, 'proposed_title' => $title));
+
+		$fail = function ($msg) use ($back) {
+			$this->session->set_flashdata('cr_msg', array('error', $msg));
+			redirect($back);
+		};
+		$validProg = array_map('intval', array_column($this->sm->programmes_for_requests(), 'id'));
+		if (!in_array($prog, $validProg, true)) { $fail('Please choose a valid level of course.'); return; }
+		$validCt = array_map('intval', array_column($this->sm->active_course_types(), 'id'));
+		if (!in_array($ctype, $validCt, true) || !$this->sm->course_type_fits_programme($prog, $ctype)) {
+			$fail('This course stream cannot be used for the chosen level (AYUSH PhD only takes AYUSH; Diploma / Certificate only arts and language streams).'); return;
+		}
+
+		if ($mode === 'existing') {
+			$c = $nomen ? $this->sm->course($nomen) : null;
+			if (!$c || (string) $c['status'] !== '1' || !empty($c['merged_into'])) { $fail('Please choose a course from the list.'); return; }
+			if ($this->sm->mapping_exists($uni, $prog, $ctype, $nomen)) { $fail('Your university already offers "' . $c['title'] . '" for this level and stream.'); return; }
+			if ($this->sm->pending_request_exists($uni, $prog, $ctype, $nomen, '')) { $fail('You have already asked for this course. ICCR will review it.'); return; }
+			$this->sm->create_request(array('university_id' => $uni, 'programme_id' => $prog, 'course_type' => $ctype,
+				'nomenclature_id' => $nomen, 'proposed_title' => $c['title'], 'normalized_key' => a2a_course_key($c['title']),
+				'requested_by' => (int) $this->session->userdata('user_data')['userid']));
+		} else {
+			if (mb_strlen($title) < 3 || !preg_match('/[A-Za-z]/', $title)) { $fail('Write the full course name, e.g. "M.Sc Physics".'); return; }
+			if (!preg_match('/^[A-Za-z0-9 .,&()\/\'+:-]+$/', $title)) { $fail('Course name may contain only letters, digits, spaces and . , & ( ) / \' + : -'); return; }
+			$d = $this->sm->find_duplicates($title);
+			if ($d['exact']) {
+				$fail('"' . $title . '" already exists in the ICCR list as "' . $d['exact'][0]['title'] . '". Please choose it from the list instead of adding a new name.'); return;
+			}
+			if ($d['similar'] && !$this->input->post('confirm_new')) {
+				$this->session->set_flashdata('cr_check', $d['similar']);
+				$fail('Similar course names already exist in the ICCR list. If one of them is your course, choose it from the list. Otherwise tick "My course is different" and send again.'); return;
+			}
+			$key = a2a_course_key($title);
+			if ($this->sm->pending_request_exists($uni, $prog, $ctype, 0, $key)) { $fail('You have already asked for this course. ICCR will review it.'); return; }
+			$this->sm->create_request(array('university_id' => $uni, 'programme_id' => $prog, 'course_type' => $ctype,
+				'nomenclature_id' => null, 'proposed_title' => $title, 'normalized_key' => $key,
+				'requested_by' => (int) $this->session->userdata('user_data')['userid']));
+		}
+		$this->session->set_flashdata('cr_old', null);
+		$this->session->set_flashdata('cr_msg', array('success', 'Request sent to ICCR. The course appears for students once ICCR approves it.'));
+		redirect($back);
+	}
+
 	public function __destruct() {
     $this->db->close();
     }

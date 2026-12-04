@@ -6,7 +6,7 @@ $config['base_url'] = 'http://localhost/ci_project/';
 $config['site_url'] = 'http://localhost/ci_project/';
 
 $config['index_page'] = '';
-
+ 
 $config['uri_protocol']	= 'REQUEST_URI';
 
 $config['url_suffix'] = '';
@@ -218,11 +218,11 @@ $config['encryption_key'] = getenv('CI_ENCRYPTION_KEY') ? getenv('CI_ENCRYPTION_
 */
 $config['sess_driver'] = 'files';
 $config['sess_cookie_name'] = 'ci_session';
-$config['sess_expiration'] = 7200;
+$config['sess_expiration'] = 1800; // 30 minutes of inactivity (was 7200). Activity keeps it alive: see assets/site/main/js/a2a-session.js
 $config['sess_save_path'] = FCPATH.'application/ci_sessions/';
 $config['sess_match_ip'] = FALSE;
-$config['sess_time_to_update'] = 600;
-$config['sess_regenerate_destroy'] = TRUE;
+$config['sess_time_to_update'] = 300;
+$config['sess_regenerate_destroy'] = FALSE; // TRUE logged people out when several requests ran at the same moment the session ID was renewed
 
 /*
 |--------------------------------------------------------------------------

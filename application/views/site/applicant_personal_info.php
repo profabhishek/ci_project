@@ -23,6 +23,8 @@
        }
        return ($a < $b) ? -1 : 1;
    }
+   $this->load->model('scholarship_model'); // Dec 2026: section-aware course/university lists
+   $a2aSm = get_instance()->scholarship_model; // models loaded inside a view are reached via the controller
    $stateuniversities = $this->common_model->getStateUniversities();
    $icaruniversities = $this->common_model->getICARUniversity();
    $ayush = $this->common_model->getAYUSHUniversity();
@@ -1755,23 +1757,15 @@ $passport_file = !empty($registerData[0]['passport_file']) ? $registerData[0]['p
                      }elseif ($student_course_type == 13) {
                          $courseType = $this->common_model->getCourseTypesDiploma();
                      } else {*/
-                         $courseType = $this->common_model->getCourseTypes();
-                    // }
-					if($registerData[0]['country_of_domicile']=='46' || $registerData[0]['country_of_domicile']=='49'){
-                     foreach ($courseType as $ctype) {
-                         if (!empty($applicaitonStepOne)) {
-                             if ($applicaitonStepOne[0]['course_type'] == $ctype['id']) {
-                                 echo '<option selected="selected" value="' . $ctype['id'] . '">' . $ctype['course_type'] . '</option>';
-                             } else {
-                                 echo '<option value="' . $ctype['id'] . '">' . $ctype['course_type'] . '</option>';
-                             }
-                         } else {
-                             echo '<option value="' . $ctype['id'] . '">' . $ctype['course_type'] . '</option>';
+                         // Dec 2026: streams allowed for the student's scholarship
+                         // section and offered for his/her level of course
+                         // (replaces the old Iran/Israel-only rule; see Scholarship_model).
+                         $a2aSection = $a2aSm->student_section($user_data['userid']);
+                         $courseType = $a2aSm->course_types_for($a2aSection, $user_data['apply_course_type']);
+                         $a2aSavedCt = !empty($applicaitonStepOne) ? (int) $applicaitonStepOne[0]['course_type'] : 0;
+                         foreach ($courseType as $ctype) {
+                             echo '<option value="' . (int) $ctype['id'] . '"' . ($a2aSavedCt === (int) $ctype['id'] ? ' selected="selected"' : '') . '>' . html_escape($ctype['course_type']) . '</option>';
                          }
-                     }
-					 }else{
-				 echo '<option value="1">Ayurveda, Yoga, Unani, Siddha and Homeopathy</option>';  
-			   }
                      ?>
                </select>
             </div>
@@ -1798,23 +1792,10 @@ $passport_file = !empty($registerData[0]['passport_file']) ? $registerData[0]['p
                   class="form-control capitalLetter">
                   <option value="">Select Main Stream</option>
                   <?php
-				if($registerData[0]['country_of_domicile']=='46' || $registerData[0]['country_of_domicile']=='49'){
-					 $courseType = $this->common_model->getCourseTypes();
-			
-                     foreach ($courseType as $ctype) {
-                         if (!empty($applicaitonStepOne)) {
-                             if ($applicaitonStepOne[0]['course_type'] == $program['id']) {
-                                 echo '<option selected="selected" value="' . $program['id'] . '">' . $program['course_type'] . '</option>';
-                             } else {
-                                 echo '<option value="' . $ctype['id'] . '">' . $ctype['course_type'] . '</option>';
-                             }
-                         } else {
-                             echo '<option value="' . $ctype['id'] . '">' . $ctype['course_type'] . '</option>';
-                         }
+                     $a2aSection = $a2aSm->student_section($user_data['userid']);
+                     foreach ($a2aSm->course_types_for($a2aSection, $user_data['apply_course_type']) as $ctype) {
+                         echo '<option value="' . (int) $ctype['id'] . '">' . html_escape($ctype['course_type']) . '</option>';
                      }
-					  }else{
-				 echo '<option value="1">Ayurveda, Yoga, Unani, Siddha and Homeopathy</option>';  
-			   }
                      ?>
                </select>
                <?php } ?>
@@ -1881,7 +1862,7 @@ $passport_file = !empty($registerData[0]['passport_file']) ? $registerData[0]['p
  
 <?php
 
-	$nomenclatures = $this->common_model->getnomenclatureByType($applicaitonStepOne[0]['course_type'],$applicaitonStepOne[0]['programme']);
+	$nomenclatures = !empty($applicaitonStepOne) ? $a2aSm->courses_for($applicaitonStepOne[0]['programme'], $applicaitonStepOne[0]['course_type']) : array();
                      			   
 if (count($applicaitonStepOne) > 0 && !empty($applicaitonStepOne[0]['nomenclature'])) {
     ?>
@@ -1896,7 +1877,7 @@ if (count($applicaitonStepOne) > 0 && !empty($applicaitonStepOne[0]['nomenclatur
                 <option value="">Select Nomenclature</option>
                 <?php
 
-					 $nomenclatures = $this->common_model->getnomenclatureByType($applicaitonStepOne[0]['course_type'],$applicaitonStepOne[0]['programme']);
+					 $nomenclatures = $a2aSm->courses_for($applicaitonStepOne[0]['programme'], $applicaitonStepOne[0]['course_type']);
                      
 					 foreach ($nomenclatures as $nomen) {
                          if (!empty($applicaitonStepOne)) {
@@ -1926,7 +1907,7 @@ if (count($applicaitonStepOne) > 0 && !empty($applicaitonStepOne[0]['nomenclatur
 				
 				<?php
 
-					 $univs = $this->common_model->getuniversityBynomen($applicaitonStepOne[0]['nomenclature'],$applicaitonStepOne[0]['course_type']);
+					 $univs = $a2aSm->universities_for($applicaitonStepOne[0]['programme'], $applicaitonStepOne[0]['course_type'], $applicaitonStepOne[0]['nomenclature']);
                      foreach ($univs as $univ) {
                          if (!empty($applicaitonStepOne)) {
                              if ($applicaitonStepOne[0]['universty_choice'] == $univ['id']) {
@@ -1963,7 +1944,7 @@ if (count($applicaitonStepOne) > 0 && !empty($applicaitonStepOne[0]['nomenclatur
                 <option value="">Select Nomenclature</option>
                 <?php
 
-					 $nomenclatures = $this->common_model->getnomenclatureByType($applicaitonStepOne[0]['course_type'],$applicaitonStepOne[0]['programme']);
+					 $nomenclatures = $a2aSm->courses_for($applicaitonStepOne[0]['programme'], $applicaitonStepOne[0]['course_type']);
                      foreach ($nomenclatures as $nomen) {
                          if (!empty($applicaitonStepOne)) {
                              if ($applicaitonStepOne[0]['nomenclature_two'] == $nomen['id']) {
@@ -1992,7 +1973,7 @@ if (count($applicaitonStepOne) > 0 && !empty($applicaitonStepOne[0]['nomenclatur
 				
 				<?php
 
-					 $univs = $this->common_model->getuniversityBynomen($applicaitonStepOne[0]['nomenclature_two'],$applicaitonStepOne[0]['course_type']);
+					 $univs = $a2aSm->universities_for($applicaitonStepOne[0]['programme'], $applicaitonStepOne[0]['course_type'], $applicaitonStepOne[0]['nomenclature_two']);
                      foreach ($univs as $univ) {
                          if (!empty($applicaitonStepOne)) {
                              if ($applicaitonStepOne[0]['universty_choice_two'] == $univ['id']) {
@@ -2029,7 +2010,7 @@ if (count($applicaitonStepOne) > 0 && !empty($applicaitonStepOne[0]['nomenclatur
                 <option value="">Select Nomenclature</option>
                 <?php
 
-					 $nomenclatures = $this->common_model->getnomenclatureByType($applicaitonStepOne[0]['course_type'],$applicaitonStepOne[0]['programme']);
+					 $nomenclatures = $a2aSm->courses_for($applicaitonStepOne[0]['programme'], $applicaitonStepOne[0]['course_type']);
                      foreach ($nomenclatures as $nomen) {
                          if (!empty($applicaitonStepOne)) {
                              if ($applicaitonStepOne[0]['nomenclature_three'] == $nomen['id']) {
@@ -2058,7 +2039,7 @@ if (count($applicaitonStepOne) > 0 && !empty($applicaitonStepOne[0]['nomenclatur
 				
 				<?php
 
-					 $univs = $this->common_model->getuniversityBynomen($applicaitonStepOne[0]['nomenclature_three'],$applicaitonStepOne[0]['course_type']);
+					 $univs = $a2aSm->universities_for($applicaitonStepOne[0]['programme'], $applicaitonStepOne[0]['course_type'], $applicaitonStepOne[0]['nomenclature_three']);
                      foreach ($univs as $univ) {
                          if (!empty($applicaitonStepOne)) {
                              if ($applicaitonStepOne[0]['universty_choice_three'] == $univ['id']) {
@@ -2095,7 +2076,7 @@ if (count($applicaitonStepOne) > 0 && !empty($applicaitonStepOne[0]['nomenclatur
                 <option value="">Select Nomenclature</option>
                 <?php
 
-					 $nomenclatures = $this->common_model->getnomenclatureByType($applicaitonStepOne[0]['course_type'],$applicaitonStepOne[0]['programme']);
+					 $nomenclatures = $a2aSm->courses_for($applicaitonStepOne[0]['programme'], $applicaitonStepOne[0]['course_type']);
                      foreach ($nomenclatures as $nomen) {
                          if (!empty($applicaitonStepOne)) {
                              if ($applicaitonStepOne[0]['nomenclature_fourth'] == $nomen['id']) {
@@ -2124,7 +2105,7 @@ if (count($applicaitonStepOne) > 0 && !empty($applicaitonStepOne[0]['nomenclatur
 				
 				<?php
 
-					 $univs = $this->common_model->getuniversityBynomen($applicaitonStepOne[0]['nomenclature_fourth'],$applicaitonStepOne[0]['course_type']);
+					 $univs = $a2aSm->universities_for($applicaitonStepOne[0]['programme'], $applicaitonStepOne[0]['course_type'], $applicaitonStepOne[0]['nomenclature_fourth']);
                      foreach ($univs as $univ) {
                          if (!empty($applicaitonStepOne)) {
                              if ($applicaitonStepOne[0]['universty_choice_fourth'] == $univ['id']) {
@@ -2161,7 +2142,7 @@ if (count($applicaitonStepOne) > 0 && !empty($applicaitonStepOne[0]['nomenclatur
                 <option value="">Select Nomenclature</option>
                 <?php
 
-					 $nomenclatures = $this->common_model->getnomenclatureByType($applicaitonStepOne[0]['course_type'],$applicaitonStepOne[0]['programme']);
+					 $nomenclatures = $a2aSm->courses_for($applicaitonStepOne[0]['programme'], $applicaitonStepOne[0]['course_type']);
                      foreach ($nomenclatures as $nomen) {
                          if (!empty($applicaitonStepOne)) {
                              if ($applicaitonStepOne[0]['nomenclature_fifth'] == $nomen['id']) {
@@ -2190,7 +2171,7 @@ if (count($applicaitonStepOne) > 0 && !empty($applicaitonStepOne[0]['nomenclatur
 				
 				<?php
 
-					 $univs = $this->common_model->getuniversityBynomen($applicaitonStepOne[0]['nomenclature_fifth'],$applicaitonStepOne[0]['course_type']);
+					 $univs = $a2aSm->universities_for($applicaitonStepOne[0]['programme'], $applicaitonStepOne[0]['course_type'], $applicaitonStepOne[0]['nomenclature_fifth']);
                      foreach ($univs as $univ) {
                          if (!empty($applicaitonStepOne)) {
                              if ($applicaitonStepOne[0]['universty_choice_fifth'] == $univ['id']) {
@@ -2224,7 +2205,7 @@ if (count($applicaitonStepOne) > 0 && !empty($applicaitonStepOne[0]['nomenclatur
                 <option value="">Select Nomenclature</option>
                 <?php
 
-					 $nomenclatures = $this->common_model->getnomenclatureByType($applicaitonStepOne[0]['course_type'],$applicaitonStepOne[0]['programme']);
+					 $nomenclatures = $a2aSm->courses_for($applicaitonStepOne[0]['programme'], $applicaitonStepOne[0]['course_type']);
                      foreach ($nomenclatures as $nomen) {
                       echo '<option value="' . $nomen['id'] . '">' . $nomen['title'] . '</option>';                         
                      }

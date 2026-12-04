@@ -23,7 +23,9 @@ $tiles = array(
 		<div><h2>Quick actions</h2><p>Common jobs, one click away.</p></div>
 	</div>
 	<div class="ap-card__body btn-group">
-		<a class="btn btn-primary" href="<?php echo site_url('adminpanel/announcement'); ?>"><i class="fa fa-plus"></i> New announcement</a>
+		<a class="btn btn-primary" href="<?php echo site_url('adminpanel/sections'); ?>"><i class="fa fa-toggle-on"></i> Open / close registration forms</a>
+		<a class="btn" href="<?php echo site_url('adminpanel/courses'); ?>"><i class="fa fa-book"></i> Course master</a>
+		<a class="btn" href="<?php echo site_url('adminpanel/announcement'); ?>"><i class="fa fa-plus"></i> New announcement</a>
 		<a class="btn" href="<?php echo site_url('adminpanel/nav_edit'); ?>"><i class="fa fa-plus"></i> New menu item</a>
 		<a class="btn" href="<?php echo site_url('adminpanel/students'); ?>"><i class="fa fa-search"></i> Find a student</a>
 		<a class="btn" href="<?php echo site_url('adminpanel/student_new'); ?>"><i class="fa fa-user-plus"></i> Add student</a>
