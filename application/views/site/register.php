@@ -202,6 +202,21 @@ $a2aGuidePdf = base_url() . 'assets/site/docs/Policy_Guidelines.pdf';
     .a2r-nav .a2r-btn { flex: 1 1 auto; }
     .a2r-nav__save { flex-basis: 100%; }
   }
+  /* Dec 2026: whole date box opens the calendar; captcha in capitals; OTP dialog */
+  #dob:not(:disabled) { cursor: pointer; }
+  #dob::-webkit-calendar-picker-indicator { cursor: pointer; }
+  .a2r-dobwrap.is-locked { cursor: not-allowed; }
+  #userCaptcha { text-transform: uppercase; font-weight: 700; }
+  #userCaptcha::placeholder { text-transform: none; font-weight: 500; letter-spacing: normal; }
+  .a2r-reject { color: #b42318; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; }
+  .a2r-otp-mail { display: block; margin: 4px 0 14px; padding: 10px 14px; border-radius: 10px; background: #f9fafb; border: 1px solid #eaecf0; font-weight: 700; word-break: break-all; }
+  .a2r-otp-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .a2r-otp-row .a2r-in { max-width: 210px; font-size: 22px; font-weight: 800; letter-spacing: .5em; text-align: center; }
+  .a2r-otp-msg { display: block; margin-top: 10px; font-size: 13.5px; }
+  .a2r-otp-msg.is-err { color: #b42318; font-weight: 700; }
+  .a2r-otp-msg.is-ok { color: #067647; font-weight: 700; }
+  .a2r-linkbtn { background: none; border: 0; padding: 0; color: var(--sc); font-weight: 700; text-decoration: underline; cursor: pointer; }
+  .a2r-linkbtn[disabled] { color: #98a2b3; text-decoration: none; cursor: default; }
   @media (prefers-reduced-motion: reduce) { .a2r *, .a2r-modal *, .a2r-modal { animation: none !important; transition: none !important; } }
 </style>
 
@@ -239,7 +254,7 @@ $a2aGuidePdf = base_url() . 'assets/site/docs/Policy_Guidelines.pdf';
 
   <div class="a2r-note">
     <i class="fa fa-shield" aria-hidden="true"></i>
-    <div>Enter every detail exactly as in your passport and documents. Wrong information or more than one application leads to rejection.
+    <div>Enter every detail exactly as in your passport and documents. Wrong information or more than one application leads to <b class="a2r-reject">rejection</b>.
       <button type="button" data-open-guide>Read the guidelines</button></div>
   </div>
 
@@ -302,7 +317,7 @@ $a2aGuidePdf = base_url() . 'assets/site/docs/Policy_Guidelines.pdf';
           </select>
           <small class="a2r-err" id="err-country"></small>
         </div>
-        <div class="a2r-f c3">
+        <div class="a2r-f c3 a2r-dobwrap" id="dobWrap">
           <label for="dob">Date of birth<span class="req">*</span></label>
           <input type="date" class="a2r-in" id="dob" name="dob" min="1900-01-01" max="<?php echo html_escape(max(array_column($levels, 'dob_max'))); ?>" aria-describedby="dobHint dobError" required>
           <small id="dobHint" class="a2r-hint"><i class="fa fa-info-circle" aria-hidden="true"></i><span>Age limit as on <?php echo html_escape($a2aRefLabel); ?>: <?php echo html_escape($section['age_text']); ?>.</span></small>
@@ -486,9 +501,9 @@ $a2aGuidePdf = base_url() . 'assets/site/docs/Policy_Guidelines.pdf';
           <div class="a2r-captcha">
             <img id="captchid" src="<?php echo $captcha['image_src']; ?>" alt="Captcha: type the letters shown in this image">
             <button type="button" class="a2r-icon-btn" id="refreshImg" aria-label="Show a new captcha image"><i class="fa fa-refresh" aria-hidden="true"></i></button>
-            <input type="text" class="a2r-in" name="userCaptcha" id="userCaptcha" maxlength="5" autocomplete="off" required placeholder="Text">
+            <input type="text" class="a2r-in" name="userCaptcha" id="userCaptcha" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" required placeholder="5 characters">
           </div>
-          <small class="a2r-hint">Letters are case-sensitive.</small>
+          <small class="a2r-hint">Capital letters and numbers only. Your typing is shown in capitals automatically.</small>
           <small class="a2r-err" id="err-userCaptcha"></small>
         </div>
       </div>
@@ -534,11 +549,33 @@ $a2aGuidePdf = base_url() . 'assets/site/docs/Policy_Guidelines.pdf';
   <div class="a2r-modal__box">
     <div class="a2r-modal__badge a2r-modal__badge--warn"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i></div>
     <h2 id="a2rConfirmTitle">Submit your registration?</h2>
-    <p class="a2r-modal__lead" id="a2rConfirmText"><b>You cannot change these details after you submit.</b> Please make sure they match your passport exactly. Wrong details can lead to rejection at any stage.</p>
+    <p class="a2r-modal__lead" id="a2rConfirmText"><b>You cannot change these details after you submit.</b> Please make sure they match your passport exactly. Wrong details or more than one application lead to <b class="a2r-reject">rejection</b> at any stage.</p>
     <ul class="a2r-keylist" id="a2rKeyList"></ul>
     <div class="a2r-modal__foot">
       <button type="button" class="a2r-btn a2r-btn--ghost" data-close-confirm><i class="fa fa-pencil" aria-hidden="true"></i> Go back and check</button>
-      <button type="button" class="a2r-btn a2r-btn--success" id="a2rConfirmGo"><i class="fa fa-check" aria-hidden="true"></i> Yes, submit</button>
+      <button type="button" class="a2r-btn a2r-btn--success" id="a2rConfirmGo"><i class="fa fa-check" aria-hidden="true"></i> Yes, verify email &amp; submit</button>
+    </div>
+  </div>
+</div>
+
+<!-- Email OTP dialog (Dec 2026) -->
+<div class="a2r-modal" id="a2rOtp" role="dialog" aria-modal="true" aria-labelledby="a2rOtpTitle">
+  <div class="a2r-modal__box">
+    <div class="a2r-modal__badge a2r-modal__badge--info"><i class="fa fa-envelope-o" aria-hidden="true"></i></div>
+    <h2 id="a2rOtpTitle">Verify your email address</h2>
+    <p class="a2r-modal__lead">We have sent a 6-digit code to:</p>
+    <span class="a2r-otp-mail" id="a2rOtpMail"></span>
+    <label for="a2rOtpCode" class="a2r-lbl">Enter the 6-digit code</label>
+    <div class="a2r-otp-row">
+      <input type="text" class="a2r-in" id="a2rOtpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" aria-describedby="a2rOtpMsg">
+      <button type="button" class="a2r-btn a2r-btn--primary" id="a2rOtpVerify"><i class="fa fa-check" aria-hidden="true"></i> Verify &amp; submit</button>
+    </div>
+    <span class="a2r-otp-msg" id="a2rOtpMsg" role="status" aria-live="polite"></span>
+    <p class="a2r-hint" style="margin-top:12px">Did not get it? Check the spam / junk folder.
+      <button type="button" class="a2r-linkbtn" id="a2rOtpResend" disabled>Send a new code</button> <span id="a2rOtpTimer"></span>
+      &middot; <button type="button" class="a2r-linkbtn" id="a2rOtpChange">Change email address</button></p>
+    <div class="a2r-modal__foot">
+      <button type="button" class="a2r-btn a2r-btn--ghost" data-close-otp>Cancel</button>
     </div>
   </div>
 </div>
@@ -587,6 +624,11 @@ $a2aGuidePdf = base_url() . 'assets/site/docs/Policy_Guidelines.pdf';
                      applicant_date: 1, applicant_month: 1, applicant_year: 1 };
   NEVER_SAVE[<?php echo json_encode($this->security->get_csrf_token_name()); ?>] = 1;
   var NAME_RE = /^[A-Za-z]+( [A-Za-z]+)*$/;
+  var CSRF_NAME = <?php echo json_encode($this->security->get_csrf_token_name()); ?>;
+  var URL_CAPTCHA = <?php echo json_encode(site_url('user/reg_captcha')); ?>;
+  var URL_CHECK = <?php echo json_encode(site_url('user/reg_check')); ?>;
+  var URL_OTP_SEND = <?php echo json_encode(site_url('user/reg_otp_send')); ?>;
+  var URL_OTP_VERIFY = <?php echo json_encode(site_url('user/reg_otp_verify')); ?>;
   var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
   var form = document.getElementById('identicalForm');
@@ -602,6 +644,8 @@ $a2aGuidePdf = base_url() . 'assets/site/docs/Policy_Guidelines.pdf';
   function level() { var v = byId('apply_course_type').value; return A2A_LEVELS[v] || null; }
   function applyDobLimits() {
     var dob = byId('dob'), hint = document.querySelector('#dobHint span'), lv = level();
+    byId('dobWrap').classList.toggle('is-locked', !lv);
+    byId('dobWrap').title = lv ? '' : 'Fill the Apply For in the form first';
     if (!lv) {
       dob.disabled = true;
       hint.textContent = 'Age limit as on ' + A2A_REF_LABEL + ': ' + A2A_SECTION_AGE + '. Select “Apply for” first to choose your date of birth.';
@@ -629,6 +673,23 @@ $a2aGuidePdf = base_url() . 'assets/site/docs/Policy_Guidelines.pdf';
     byId('applicant_date').value = p[2]; byId('applicant_month').value = p[1]; byId('applicant_year').value = p[0];
     return '';
   }
+  // Dec 2026: a click anywhere in the date box opens the calendar (not only the icon)
+  byId('dob').addEventListener('click', function () {
+    if (this.disabled || typeof this.showPicker !== 'function') { return; }
+    try { this.showPicker(); } catch (e) { /* older browsers: normal behaviour */ }
+  });
+  byId('dob').addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && !this.disabled && typeof this.showPicker === 'function') {
+      e.preventDefault(); try { this.showPicker(); } catch (e2) {}
+    }
+  });
+  // While locked, a click on the box says why
+  byId('dobWrap').addEventListener('click', function (e) {
+    if (!byId('dob').disabled) { return; }
+    byId('dobError').textContent = 'Please choose “Apply for” first. The calendar then opens with the dates allowed for that level.';
+    byId('dobWrap').classList.add('has-error');
+    byId('apply_course_type').focus();
+  });
   // Kept for other scripts that call the old names
   window.a2aApplyDobLimits = applyDobLimits;
   window.a2aCheckDob = function () { return dobProblem() === ''; };
@@ -723,7 +784,7 @@ $a2aGuidePdf = base_url() . 'assets/site/docs/Policy_Guidelines.pdf';
         var t = byId('student_title').value, g = byId('gender').value;
         return (t && g && t !== g) ? 'Title and gender do not match (Mr = Male, Ms = Female).' : '';
       case 'userCaptcha':
-        return /^[A-Za-z0-9]{5}$/.test(v) ? '' : 'Please type the 5 characters shown in the image.';
+        return /^[A-Z0-9]{5}$/.test(v.toUpperCase()) ? '' : 'Please type the 5 characters shown in the image.';
     }
     return '';
   }
@@ -784,7 +845,64 @@ $a2aGuidePdf = base_url() . 'assets/site/docs/Policy_Guidelines.pdf';
   }
   function next() {
     if (!checkStep(current, true)) { return; }
+    if (current === 3) { return alreadyRegisteredCheck(function () { go(current + 1); }); }
     go(current + 1);
+  }
+
+  /* ---------------- Server calls (Dec 2026) ----------------
+   * The CSRF token changes after every POST, so each answer brings the new
+   * one and it is put back into the form before the next request / submit. */
+  function csrfInput() { return form.querySelector('input[name="' + CSRF_NAME + '"]'); }
+  function api(url, data) {
+    var opts = { method: data ? 'POST' : 'GET', credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } };
+    if (data) {
+      var body = new URLSearchParams();
+      Object.keys(data).forEach(function (k) { body.append(k, data[k]); });
+      body.append(CSRF_NAME, csrfInput().value);
+      opts.body = body;
+      opts.headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8';
+    }
+    return fetch(url, opts).then(function (res) {
+      return res.text().then(function (t) {
+        var j = null;
+        try { j = JSON.parse(t); } catch (e) { j = null; }
+        if (j && j.csrf) { csrfInput().value = j.csrf; }
+        if (!j) {
+          j = { ok: false, message: res.status === 403
+            ? 'This page has expired for security reasons. Please reload the page - your answers are kept in the draft.'
+            : 'The server could not be reached. Please check your connection and try again.' };
+        }
+        j.httpStatus = res.status;
+        return j;
+      });
+    }, function () { return { ok: false, message: 'The server could not be reached. Please check your connection and try again.' }; });
+  }
+
+  /** Step 3 -> 4: is this email / passport / ID already registered? (The server checks again on submit.) */
+  var checking = false;
+  function alreadyRegisteredCheck(done) {
+    if (checking) { return; }
+    checking = true;
+    var btn = byId('a2rNext'), label = btn.innerHTML;
+    btn.disabled = true; btn.innerHTML = '<i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Checking...';
+    api(URL_CHECK, { email: val('emailId').toLowerCase(), passport_no: val('passport_no').toUpperCase(),
+                     unique_id: val('unique_id').toUpperCase(), country: byId('country').value }).then(function (r) {
+      checking = false; btn.disabled = false; btn.innerHTML = label;
+      var errs = (r && r.errors) || {};
+      var keys = Object.keys(errs);
+      if (r.ok || (!keys.length && r.httpStatus !== 403)) { done(); return; }   // network trouble: the server checks on submit
+      if (!keys.length) { alert(r.message); return; }
+      var firstStep = 0;
+      keys.forEach(function (k) {
+        var el = byId(k); if (!el) { return; }
+        setError(el, errs[k]);
+        var st = parseInt(el.closest('.a2r-step').getAttribute('data-step'), 10);
+        if (!firstStep || st < firstStep) { firstStep = st; }
+      });
+      if (firstStep && firstStep !== current) { go(firstStep); }
+      var first = byId(keys[0]);
+      if (first) { setTimeout(function () { (first.closest('.a2r-f') || first).scrollIntoView({ behavior: 'smooth', block: 'center' }); first.focus(); }, 120); }
+    });
   }
   byId('a2rNext').addEventListener('click', next);
   byId('a2rBack').addEventListener('click', function () { go(current - 1); });
@@ -872,11 +990,76 @@ $a2aGuidePdf = base_url() . 'assets/site/docs/Policy_Guidelines.pdf';
 
   function sha1(s) { var o = new jsSHA('SHA-1', 'TEXT'); o.update(s); return o.getHash('HEX'); }
   var submitting = false;
+
+  /* ---------------- Email OTP (Dec 2026) ---------------- */
+  // Email already verified in this session (e.g. the server sent the form back for another reason)
+  var verifiedEmail = <?php $a2aOtp = $this->session->userdata('reg_otp_ok'); echo json_encode((is_array($a2aOtp) && !empty($a2aOtp['email']) && time() - (int) $a2aOtp['at'] < 1500) ? (string) $a2aOtp['email'] : ''); ?>, otpTimer = null;
+  function otpMsg(text, kind) { var m = byId('a2rOtpMsg'); m.textContent = text || ''; m.className = 'a2r-otp-msg' + (kind ? ' is-' + kind : ''); }
+  function otpCountdown(sec) {
+    var b = byId('a2rOtpResend'), t = byId('a2rOtpTimer');
+    clearInterval(otpTimer); b.disabled = true;
+    otpTimer = setInterval(function () {
+      sec -= 1;
+      if (sec <= 0) { clearInterval(otpTimer); b.disabled = false; t.textContent = ''; return; }
+      t.textContent = '(in ' + sec + ' s)';
+    }, 1000);
+    t.textContent = '(in ' + sec + ' s)';
+  }
+  function otpSend() {
+    var email = val('emailId').toLowerCase();
+    byId('a2rOtpMail').textContent = email;
+    byId('a2rOtpCode').value = '';
+    otpMsg('Sending the code...', '');
+    byId('a2rOtpResend').disabled = true;
+    return api(URL_OTP_SEND, { email: email }).then(function (r) {
+      if (r.ok) {
+        otpMsg(r.message + (r.dev_code ? '  [Local test copy - code: ' + r.dev_code + ']' : ''), 'ok');
+        otpCountdown(r.resend_after || 60);
+        byId('a2rOtpCode').focus();
+      } else {
+        otpMsg(r.message, 'err');
+        otpCountdown(15);
+      }
+    });
+  }
+  function openOtp() {
+    lastFocus = document.activeElement;
+    byId('a2rOtp').classList.add('is-open');
+    otpSend();
+  }
+  byId('a2rOtpResend').addEventListener('click', otpSend);
+  byId('a2rOtpChange').addEventListener('click', function () { closeModal('a2rOtp'); go(3); setTimeout(function () { byId('emailId').focus(); }, 200); });
+  [].forEach.call(document.querySelectorAll('[data-close-otp]'), function (b) { b.addEventListener('click', function () { closeModal('a2rOtp'); }); });
+  byId('a2rOtpCode').addEventListener('input', function () {
+    var v = this.value.replace(/\D/g, '').slice(0, 6); if (v !== this.value) { this.value = v; }
+    if (v.length === 6) { otpMsg('', ''); }
+  });
+  byId('a2rOtpCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); byId('a2rOtpVerify').click(); } });
+  byId('a2rOtpVerify').addEventListener('click', function () {
+    var code = byId('a2rOtpCode').value, btn = this;
+    if (!/^\d{6}$/.test(code)) { otpMsg('Please enter the 6-digit code from the email.', 'err'); byId('a2rOtpCode').focus(); return; }
+    btn.disabled = true;
+    otpMsg('Checking the code...', '');
+    api(URL_OTP_VERIFY, { email: val('emailId').toLowerCase(), otp: code }).then(function (r) {
+      btn.disabled = false;
+      if (!r.ok) { otpMsg(r.message, 'err'); byId('a2rOtpCode').select(); return; }
+      verifiedEmail = val('emailId').toLowerCase();
+      otpMsg('Email verified. Submitting your registration...', 'ok');
+      closeModal('a2rOtp');
+      reallySubmit();
+    });
+  });
+
   byId('a2rConfirmGo').addEventListener('click', function () {
     if (submitting) { return; }
     var bad = firstBadStep();
     if (bad) { closeModal('a2rConfirm'); go(bad); setTimeout(function () { checkStep(bad, true); }, 50); return; }
     if (typeof jsSHA === 'undefined') { alert('A page file did not load. Please refresh the page and try again.'); return; }
+    closeModal('a2rConfirm');
+    if (verifiedEmail && verifiedEmail === val('emailId').toLowerCase()) { reallySubmit(); } else { openOtp(); }
+  });
+  function reallySubmit() {
+    if (submitting) { return; }
     // The typed passwords never leave the page; only the SHA-1 hash is sent (as before)
     byId('password_hash').value = sha1(byId('password').value);
     byId('cpassword_hash').value = sha1(byId('cpassword').value);
@@ -884,11 +1067,10 @@ $a2aGuidePdf = base_url() . 'assets/site/docs/Policy_Guidelines.pdf';
     ['emailId', 'mobile_no', 'passport_no', 'unique_id'].forEach(function (id) { byId(id).value = val(id); });
     submitting = true;
     byId('a2rConfirmGo').disabled = true;
-    closeModal('a2rConfirm');
     byId('a2rBusy').classList.add('is-open');
     saveDraft(true);   // removed only after the server confirms success
     HTMLFormElement.prototype.submit.call(form);
-  });
+  }
   // Returning with the browser Back button: unlock the page again
   window.addEventListener('pageshow', function (e) {
     if (e.persisted) { submitting = false; byId('a2rConfirmGo').disabled = false; byId('a2rBusy').classList.remove('is-open'); byId('password_hash').value = ''; byId('cpassword_hash').value = ''; }
@@ -989,11 +1171,16 @@ $a2aGuidePdf = base_url() . 'assets/site/docs/Policy_Guidelines.pdf';
   var fileBox = byId('a2rFileBox');
   ['dragenter', 'dragover'].forEach(function (t) { fileBox.addEventListener(t, function () { fileBox.classList.add('is-drag'); }); });
   ['dragleave', 'drop'].forEach(function (t) { fileBox.addEventListener(t, function () { fileBox.classList.remove('is-drag'); }); });
-  byId('userCaptcha').addEventListener('input', function () { this.value = this.value.replace(/[^A-Za-z0-9]/g, ''); });
-  byId('refreshImg').addEventListener('click', function () {
-    if (!$) { return; }
-    $.ajax({ url: baseURL + 'home/refreshCaptcha', dataType: 'html', cache: false, success: function (src) { byId('captchid').setAttribute('src', src); byId('userCaptcha').value = ''; } });
+  // Captcha: always capitals (the image uses capitals and digits only)
+  byId('userCaptcha').addEventListener('input', function () {
+    var pos = this.selectionStart, v = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (v !== this.value) { this.value = v; try { this.setSelectionRange(pos, pos); } catch (e) {} }
   });
+  function newCaptcha() {
+    byId('userCaptcha').value = '';
+    return api(URL_CAPTCHA, null).then(function (r) { if (r.ok && r.src) { byId('captchid').setAttribute('src', r.src); } });
+  }
+  byId('refreshImg').addEventListener('click', function () { newCaptcha(); byId('userCaptcha').focus(); });
 
   /* ---------------- Guidelines dialog ---------------- */
   [].forEach.call(document.querySelectorAll('[data-open-guide]'), function (b) { b.addEventListener('click', function () { openModal('a2rGuide'); }); });
@@ -1002,7 +1189,8 @@ $a2aGuidePdf = base_url() . 'assets/site/docs/Policy_Guidelines.pdf';
   });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') { return; }
-    if (byId('a2rConfirm').classList.contains('is-open')) { closeModal('a2rConfirm'); }
+    if (byId('a2rOtp').classList.contains('is-open')) { closeModal('a2rOtp'); }
+    else if (byId('a2rConfirm').classList.contains('is-open')) { closeModal('a2rConfirm'); }
     else if (byId('a2rGuide').classList.contains('is-open')) { try { sessionStorage.setItem('a2aGuideSeen', '1'); } catch (e2) {} closeModal('a2rGuide'); }
   });
 

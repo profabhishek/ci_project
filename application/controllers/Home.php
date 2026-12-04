@@ -1832,23 +1832,9 @@ function confirmedStudentAPINew(){
 				return;
 			}
 
-			$data['captcha'] = $this->createCaptcha( array(
-		    'min_length' => 5, // 7 characters overflowed the image (last letter cut off)
-		    'max_length' => 5,
-		    'backgrounds' => array(FCPATH.'assets/site/main/images/captcha_bg/white-carbon.png'),
-		    'fonts' => array(FCPATH.'assets/site/main/fonts/captcha_fonts/opensans-semibold-webfont.ttf'),
-		    'characters' => 'ABCDEFGHJKLMNPRSTUVWXYZabcdefghjkmnprstuvwxyz123456789',
-		    'min_font_size' => 28,
-		    'max_font_size' => 28,
-		    'color' => '#666',
-		    'angle_min' => 0,
-		    'angle_max' => 10,
-		    'shadow' => true,
-		    'shadow_color' => '#fff',
-		    'shadow_offset_x' => -1,
-		    'shadow_offset_y' => 1
-			));
-			$this->session->set_userdata('captcha_code',$data['captcha']);
+			// Dec 2026: registration uses its own captcha (Gregwar image, capitals only, single use)
+			$this->load->library('reg_captcha');
+			$data['captcha'] = array('image_src' => $this->reg_captcha->create());
 
 			// Calendar limits per level, from the same rules the server checks
 			$levels = array();

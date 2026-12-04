@@ -788,14 +788,26 @@ class User extends CI_Controller {
         $errors[] = 'Please confirm that you have read the Scholarship Guidelines.';
     }
 
-    // ----- Captcha (single-use, case-sensitive) -----
+    // ----- Captcha (Dec 2026: Gregwar image, single-use, capitals - case does not matter) -----
+    $this->load->library('reg_captcha');
     if ($g('userCaptcha') === '') {
         $errors[] = 'Please enter the captcha text.';
-    } elseif (!$this->isValidCaptch($g('userCaptcha'))) {
-        $errors[] = 'Wrong captcha text entered.';
+        $this->session->unset_userdata(Reg_captcha::SESSION_KEY);
+    } elseif (!$this->reg_captcha->check($g('userCaptcha'))) {
+        $errors[] = 'Wrong or expired captcha text. Please type the new text shown in the image.';
+    }
+
+    // ----- Email OTP (Dec 2026): the email must have been verified in this browser session -----
+    $this->load->model('reg_guard_model');
+    $otpOk = $this->session->userdata('reg_otp_ok');
+    if (!is_array($otpOk) || empty($otpOk['email']) || !hash_equals((string) $otpOk['email'], $email)
+        || time() - (int) $otpOk['at'] > Reg_guard_model::OTP_PROOF_TTL) {
+        $errors[] = 'Please verify your email address with the one-time code (OTP) before submitting.';
     }
 
     // ----- Duplicates (only once the format checks pass) -----
+    $dupFlags = array();
+    $dupInput = null;
     if (empty($errors)) {
         if ($this->user_model->isDuplicateEmail($email, $year)) {
             $errors[] = 'This email address is already registered for this year.';
@@ -806,6 +818,20 @@ class User extends CI_Controller {
         if ($this->user_model->isDuplicateUniqueId($uniqueId, $year)) {
             $errors[] = 'This Citizenship/Local/Domestic Number is already registered for this year.';
         }
+    }
+    // ----- Repeat applicant (Dec 2026): certain = blocked here, likely = saved and sent to admin review -----
+    if (empty($errors)) {
+        $dupInput = array(
+            'email' => $email, 'passport_no' => $passportNo, 'unique_id' => $uniqueId, 'country' => (int) $g('country'),
+            'fname' => $g('student_fname'), 'mname' => $g('student_mname'), 'lname' => $g('student_lname'),
+            'dd' => $g('applicant_date'), 'mm' => $g('applicant_month'), 'yyyy' => $g('applicant_year'), 'mobile' => $mobile,
+            'father' => array($g('father_fname'), $g('father_mname'), $g('father_lname')),
+            'mother' => array($g('mother_fname'), $g('mother_mname'), $g('mother_lname')),
+            'passport_sha1' => (string) @sha1_file($pf['tmp_name']), 'exclude_uid' => 0,
+        );
+        $dup = $this->reg_guard_model->assess($dupInput);
+        foreach ($dup['block'] as $m) { $errors[] = $m; }
+        $dupFlags = $dup['flags'];
     }
 
     if (!empty($errors)) {
@@ -957,6 +983,16 @@ class User extends CI_Controller {
         }
         $this->db->db_debug = $dbDebug;
 
+        // Dec 2026: fingerprint + duplicate-review entry (never undoes a saved registration)
+        try {
+            $this->reg_guard_model->record($id, $dupInput, $dupFlags);
+        } catch (Throwable $e) {
+            log_message('error', 'Register: duplicate review entry not saved for uid ' . $id . ' - ' . $e->getMessage());
+        }
+        // The verified email and its code are used up
+        $this->session->unset_userdata('reg_otp_ok');
+        $this->reg_guard_model->otp_done($email);
+
         // ===== EMAIL (only after everything is saved) =====
         $this->load->library('email');
         $mcfg = array('protocol' => 'smtp', 'smtp_host' => 'relay.nic.in', 'smtp_port' => '25',
@@ -990,7 +1026,155 @@ class User extends CI_Controller {
         $this->session->set_flashdata('error', 'Something went wrong while saving. Nothing was saved. Please try again.');
         redirect($actual_link);
     }
-}	public function sfs_register()
+}
+
+    /* ==================================================================
+     * Registration helpers called by the form (Dec 2026)
+     *   user/reg_captcha     GET   new captcha image
+     *   user/reg_check       POST  "already registered?" check on step 3
+     *   user/reg_otp_send    POST  email a 6-digit code
+     *   user/reg_otp_verify  POST  check the code; marks the email verified
+     * Every answer is JSON and carries the new CSRF token, because the
+     * token changes after each POST (csrf_regenerate).
+     * ================================================================== */
+
+    private function reg_json($data, $status = 200)
+    {
+        $data['csrf'] = $this->security->get_csrf_hash();
+        $this->output->set_status_header($status)
+                     ->set_header('Cache-Control: no-store')
+                     ->set_content_type('application/json')
+                     ->set_output(json_encode($data));
+    }
+
+    private function reg_ajax_only()
+    {
+        if (!$this->input->is_ajax_request()) { show_404(); }
+    }
+
+    /** Small per-session limit so these checks cannot be used to scan the database. */
+    private function reg_rate_ok($key, $max, $window = 3600)
+    {
+        $now = time();
+        $hits = array_filter((array) $this->session->userdata('reg_rl_' . $key), function ($t) use ($now, $window) { return $t > $now - $window; });
+        if (count($hits) >= $max) { return FALSE; }
+        $hits[] = $now;
+        $this->session->set_userdata('reg_rl_' . $key, array_values($hits));
+        return TRUE;
+    }
+
+    public function reg_captcha()
+    {
+        $this->reg_ajax_only();
+        if (!$this->reg_rate_ok('captcha', 60)) { return $this->reg_json(array('ok' => FALSE, 'message' => 'Too many new images. Please wait a while.')); }
+        $this->load->library('reg_captcha');
+        $this->reg_json(array('ok' => TRUE, 'src' => $this->reg_captcha->create()));
+    }
+
+    /** Step 3 check: is the email / passport / national ID already registered, or already used for a scholarship? */
+    public function reg_check()
+    {
+        $this->reg_ajax_only();
+        if (strtoupper($this->input->method()) !== 'POST') { show_404(); }
+        if (!$this->reg_rate_ok('check', 40)) { return $this->reg_json(array('ok' => FALSE, 'message' => 'Too many checks. Please wait a while and try again.')); }
+        $email = strtolower(trim((string) $this->input->post('email', TRUE)));
+        $passport = strtoupper(trim((string) $this->input->post('passport_no', TRUE)));
+        $uid = strtoupper(trim((string) $this->input->post('unique_id', TRUE)));
+        $country = (int) $this->input->post('country', TRUE);
+        $year = date('Y');
+        $errors = array();
+        if (filter_var($email, FILTER_VALIDATE_EMAIL) && $this->user_model->isDuplicateEmail($email, $year)) {
+            $errors['emailId'] = 'This email address is already registered for this year. Please log in, or use "Forgot password" if needed.';
+        }
+        if (preg_match('/^[A-Z0-9]{6,10}$/', $passport) && $this->user_model->isDuplicatePassport($passport, $year)) {
+            $errors['passport_no'] = 'This passport number is already registered for this year.';
+        }
+        if (preg_match('/^[A-Z0-9\/-]{3,20}$/', $uid) && $this->user_model->isDuplicateUniqueId($uid, $year)) {
+            $errors['unique_id'] = 'This Citizenship/Local/Domestic Number is already registered for this year.';
+        }
+        // Already took a scholarship with this passport / national ID?
+        if (!$errors && $passport !== '' && $country > 0) {
+            $this->load->model('reg_guard_model');
+            $blank = array('fname' => '', 'mname' => '', 'lname' => '', 'dd' => 1, 'mm' => 1, 'yyyy' => 1900, 'mobile' => '',
+                           'father' => array('', '', ''), 'mother' => array('', '', ''), 'passport_sha1' => '', 'exclude_uid' => 0, 'email' => $email);
+            $dup = $this->reg_guard_model->assess(array_merge($blank, array('passport_no' => $passport, 'unique_id' => $uid, 'country' => $country)));
+            if ($dup['block']) { $errors['passport_no'] = $dup['block'][0]; }
+        }
+        $this->reg_json(array('ok' => !$errors, 'errors' => (object) $errors));
+    }
+
+    public function reg_otp_send()
+    {
+        $this->reg_ajax_only();
+        if (strtoupper($this->input->method()) !== 'POST') { show_404(); }
+        $this->load->model('reg_guard_model');
+        if (!$this->reg_guard_model->ready()) {
+            log_message('error', 'Registration OTP: run application/sql/reg_otp_duplicate_setup.sql');
+            return $this->reg_json(array('ok' => FALSE, 'message' => 'Email verification is not available right now. Please try again later.'));
+        }
+        $email = strtolower(trim((string) $this->input->post('email', TRUE)));
+        if (strlen($email) > 40 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return $this->reg_json(array('ok' => FALSE, 'message' => 'Please enter a valid email address.'));
+        }
+        if ($this->user_model->isDuplicateEmail($email, date('Y'))) {
+            return $this->reg_json(array('ok' => FALSE, 'message' => 'This email address is already registered for this year. Please log in instead.'));
+        }
+        $ip = (string) $this->input->ip_address();
+        $problem = $this->reg_guard_model->otp_send_problem($email, $ip);
+        if ($problem !== '') {
+            return $this->reg_json(array('ok' => FALSE, 'message' => $problem));
+        }
+        $code = $this->reg_guard_model->otp_create($email, $ip);
+        $this->session->unset_userdata('reg_otp_ok');
+
+        $this->load->library('email');
+        $this->email->initialize(array('protocol' => 'smtp', 'smtp_host' => 'relay.nic.in', 'smtp_port' => '25', 'smtp_timeout' => 10,
+                                       'mailtype' => 'html', 'charset' => 'utf-8', 'newline' => "\r\n"));
+        $message = '<strong>Dear applicant,</strong><br><br>Your one-time code for ICCR A2A scholarship registration is:<br><br>'
+                 . '<span style="font-size:26px;font-weight:bold;letter-spacing:6px">' . $code . '</span><br><br>'
+                 . 'The code is valid for 10 minutes. Do not share it with anyone. ICCR will never ask you for this code.<br>'
+                 . 'If you did not start a registration on a2ascholarships.iccr.gov.in, please ignore this email.';
+        $this->email->from($this->config->item('fromEmail'), 'ICCR A2A Scholarships');
+        $this->email->to($email);
+        $this->email->subject('ICCR A2A registration - your one-time code');
+        $this->email->message($this->load->view('mail_signup', array('content' => $message), TRUE));
+        $sent = @$this->email->send(FALSE);
+
+        // Local XAMPP cannot send mail: show the code on screen ONLY on a localhost development copy
+        $isLocalDev = (ENVIRONMENT === 'development') && in_array($this->input->server('SERVER_NAME'), array('localhost', '127.0.0.1'), TRUE);
+        if (!$sent && !$isLocalDev) {
+            $this->reg_guard_model->otp_cancel($email);
+            log_message('error', 'Registration OTP: email could not be sent to ' . $email);
+            return $this->reg_json(array('ok' => FALSE, 'message' => 'We could not send the email just now. Please check the address and try again in a few minutes.'));
+        }
+        $out = array('ok' => TRUE, 'message' => 'A 6-digit code has been sent to ' . $email . '. It is valid for 10 minutes. Please also check the spam / junk folder.',
+                     'resend_after' => Reg_guard_model::OTP_RESEND_GAP);
+        if ($isLocalDev) { $out['dev_code'] = $code; }
+        $this->reg_json($out);
+    }
+
+    public function reg_otp_verify()
+    {
+        $this->reg_ajax_only();
+        if (strtoupper($this->input->method()) !== 'POST') { show_404(); }
+        $this->load->model('reg_guard_model');
+        if (!$this->reg_guard_model->ready()) {
+            return $this->reg_json(array('ok' => FALSE, 'message' => 'Email verification is not available right now. Please try again later.'));
+        }
+        $email = strtolower(trim((string) $this->input->post('email', TRUE)));
+        $code = preg_replace('/\D/', '', (string) $this->input->post('otp', TRUE));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return $this->reg_json(array('ok' => FALSE, 'message' => 'Please enter a valid email address.'));
+        }
+        list($ok, $msg) = $this->reg_guard_model->otp_verify($email, $code);
+        if ($ok) {
+            $this->session->set_userdata('reg_otp_ok', array('email' => $email, 'at' => time()));
+            return $this->reg_json(array('ok' => TRUE, 'message' => 'Email verified.'));
+        }
+        $this->reg_json(array('ok' => FALSE, 'message' => $msg));
+    }
+
+	public function sfs_register()
 	{
 		// The SFS registration page is switched off (Home::sfs_register shows the home page),
 		// so its form handler is closed too. To reopen, set $config['a2a_sfs_registration_open'] = TRUE

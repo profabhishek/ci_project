@@ -1090,6 +1090,71 @@ class Adminpanel extends CI_Controller
     }
 
     /* ==============================================================
+       Duplicate review (Dec 2026)
+       New registrations that look like a repeat applicant (same name +
+       date of birth + nationality, same passport image, same mobile ...)
+       are saved but listed here. Certain repeats (passport / national ID
+       that already took a scholarship) are blocked at registration.
+       ============================================================== */
+
+    private function rg()
+    {
+        $this->load->model('reg_guard_model', 'rg');
+        return $this->rg;
+    }
+
+    public function dup_review()
+    {
+        $rg = $this->rg();
+        $status = (int) $this->input->get('status');
+        if (!in_array($status, array(0, 1, 2), TRUE)) { $status = 0; }
+        $page = $this->page();
+        $counts = $rg->review_counts();
+        $rows = $rg->ready() ? $rg->review_list($status, self::PER_PAGE, ($page - 1) * self::PER_PAGE) : array();
+        $people = array();
+        foreach ($rows as $r) {
+            $ids = array((int) $r['uid']);
+            foreach ((array) json_decode($r['reasons'], TRUE) as $f) { if (!empty($f['match_uid'])) { $ids[] = (int) $f['match_uid']; } }
+            foreach (array_unique($ids) as $id) { if (!isset($people[$id])) { $people[$id] = $rg->person($id); } }
+        }
+        $this->render('dup_review', array(
+            'ready' => $rg->ready(), 'status' => $status, 'counts' => $counts, 'rows' => $rows, 'people' => $people,
+            'pager' => $this->pager($counts[$status], $page),
+        ), 'dup_review');
+    }
+
+    public function dup_review_decide($id)
+    {
+        $this->require_post();
+        $rg = $this->rg();
+        $row = $rg->ready() ? $rg->review_get($id) : NULL;
+        if (!$row) { show_404(); }
+        $p = $this->post();
+        $decision = isset($p['decision']) ? (string) $p['decision'] : '';
+        $note = $this->plain_text(isset($p['note']) ? $p['note'] : '');
+        if (!in_array($decision, array('genuine', 'duplicate'), TRUE)) { show_error('Unknown decision.', 400); }
+        if ($decision === 'duplicate' && $note === '') {
+            $this->flash('error', 'Please write a short reason before marking a registration as duplicate.');
+            redirect('adminpanel/dup_review');
+        }
+        if ((int) $row['status'] !== 0) {
+            $this->flash('info', 'This entry was already decided.');
+            redirect('adminpanel/dup_review');
+        }
+        $n = $rg->review_decide($id, $decision === 'genuine' ? 1 : 2, $note, $this->admin);
+        $this->ap->audit($this->admin, 'dup_review_' . $decision, 'iccr_reg_dup_flags', (int) $id, 'status', '0', $decision === 'genuine' ? '1' : '2', $note);
+        if ($n && $decision === 'duplicate') {
+            $u = $this->ap->get_row('iccr_users', $row['uid']);
+            if ($u && (int) $u['user_type'] === 1 && (string) $u['status'] === '1') {
+                // Login switched off (can be switched on again from Students). Nothing is deleted.
+                $this->ap->update_row('iccr_users', $row['uid'], array('status' => 0), $this->admin, 'Duplicate review: ' . $note);
+            }
+        }
+        $this->flash($n ? 'success' : 'error', $n ? ($decision === 'genuine' ? 'Marked as genuine. No change to the student.' : 'Marked as duplicate. The student can no longer log in.') : 'Nothing changed.');
+        redirect('adminpanel/dup_review');
+    }
+
+    /* ==============================================================
        Course master (one clean list of course names)  - Dec 2026
        ============================================================== */
 

@@ -2,7 +2,7 @@
 $titles = array('dashboard' => 'Dashboard', 'announcements' => 'Announcements', 'nav' => 'Header menu', 'students' => 'Students', 'gyansetu' => 'Gyan Setu export', 'reports' => 'Reports',
                 'missions' => 'Missions', 'universities' => 'Universities', 'accounts' => 'Accounts', 'audit' => 'Admin audit log', 'general_audit' => 'General audit log',
                 'trash' => 'Trash', 'logins' => 'Sign-in attempts',
-                'sections' => 'Scholarship sections', 'courses' => 'Course master', 'course_requests' => 'University course requests');
+                'sections' => 'Scholarship sections', 'courses' => 'Course master', 'course_requests' => 'University course requests', 'dup_review' => 'Duplicate review');
 $page_title = isset($titles[$active]) ? $titles[$active] : 'Admin';
 $name = isset($admin['fname']) ? $admin['fname'] : 'Admin';
 $menu = array(
@@ -17,6 +17,7 @@ $menu = array(
     array('key' => 'course_requests', 'url' => 'adminpanel/course_requests', 'icon' => 'fa-inbox', 'label' => 'Course requests'),
     array('sec' => 'Scholarship data'),
     array('key' => 'students', 'url' => 'adminpanel/students', 'icon' => 'fa-users', 'label' => 'Students'),
+    array('key' => 'dup_review', 'url' => 'adminpanel/dup_review', 'icon' => 'fa-clone', 'label' => 'Duplicate review'),
     array('key' => 'reports', 'url' => 'adminpanel/reports', 'icon' => 'fa-bar-chart', 'label' => 'Reports'),
     array('key' => 'gyansetu', 'url' => 'adminpanel/gyansetu', 'icon' => 'fa-file-excel-o', 'label' => 'Gyan Setu export'),
     array('key' => 'missions', 'url' => 'adminpanel/entity/missions', 'icon' => 'fa-flag', 'label' => 'Missions'),

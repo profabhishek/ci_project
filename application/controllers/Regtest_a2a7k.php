@@ -23,6 +23,10 @@ class Regtest_a2a7k extends Home
 
     public function index()
     {
+        // Dec 2026: registration now needs email OTP and the new captcha, which this
+        // old test copy does not have. Send visitors to the real (new) form instead.
+        redirect('home/register');
+        return;
         $this->output->set_header('X-Robots-Tag: noindex, nofollow');
         $data['captcha'] = $this->createCaptcha(array(
             'min_length' => 5,
